@@ -1,0 +1,264 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { io: ioClient } = require('socket.io-client');
+
+const { FairnessLedger } = require('../server/fairness');
+const { LudoGame } = require('../server/games/ludo');
+const { UnoGame } = require('../server/games/uno');
+const { ScribblGame } = require('../server/games/scribbl');
+const { BingoGame } = require('../server/games/bingo');
+
+function testGameEnginesUnit() {
+  const players = [
+    { userId: 1, username: 'alice', displayName: 'Alice', avatarEmoji: '🦊', avatarColor: '#6366f1' },
+    { userId: 2, username: 'bob', displayName: 'Bob', avatarEmoji: '🐼', avatarColor: '#ec4899' },
+  ];
+
+  // 1. Ludo unit checks + Turn Clock + AI Bot
+  const ludoLedger = new FairnessLedger('ludo', 'TEST1');
+  const ludo = new LudoGame(
+    [players[0], { ...players[1], isBot: true }],
+    ludoLedger,
+    { turnTimeSec: 15 }
+  );
+  assert.equal(ludo.getStateForPlayer(1).phase, 'roll');
+  assert.ok(ludo.getStateForPlayer(1).turnEndsAt > Date.now());
+  const wrongTurn = ludo.handleAction(2, 'roll_dice');
+  assert.equal(wrongTurn.ok, false);
+  const aliceRoll = ludo.handleAction(1, 'roll_dice');
+  assert.equal(aliceRoll.ok, true);
+  assert.ok(aliceRoll.roll >= 1 && aliceRoll.roll <= 6);
+  // Turn timeout auto-plays cleanly
+  const ludoTimeout = new LudoGame(players, new FairnessLedger('ludo', 'TMO1'), { turnTimeSec: 15 });
+  assert.equal(ludoTimeout.handleTurnTimeout(), true);
+
+  // 2. UNO unit checks (hidden hands isolation + Bot AI + Turn timeout)
+  const unoLedger = new FairnessLedger('uno', 'TEST2');
+  const uno = new UnoGame(
+    [players[0], { ...players[1], isBot: true }],
+    unoLedger,
+    { turnTimeSec: 20 }
+  );
+  const p1State = uno.getStateForPlayer(1);
+  const p2State = uno.getStateForPlayer(2);
+  assert.equal(p1State.myHand.length, 7);
+  assert.equal(p2State.myHand.length, 7);
+  assert.notEqual(p1State.myHand[0].id, p2State.myHand[0].id);
+  assert.equal(p1State.players[1].hand, undefined);
+  assert.equal(p1State.players[1].cardCount, 7);
+  assert.equal(uno.handleTurnTimeout(), true);
+
+  // 3. Scribbl unit checks (secret word privacy + custom word pack)
+  const scribblLedger = new FairnessLedger('scribbl', 'TEST3');
+  const scribbl = new ScribblGame(players, scribblLedger, {
+    customWords: 'samosa, biryani, paneer, jalebi',
+  });
+  const drawerView = scribbl.getStateForPlayer(1);
+  const guesserView = scribbl.getStateForPlayer(2);
+  assert.equal(drawerView.wordChoices.length, 3);
+  assert.ok(drawerView.wordChoices.every((w) => ['samosa', 'biryani', 'paneer', 'jalebi'].includes(w)));
+  assert.equal(guesserView.wordChoices, null);
+  assert.equal(guesserView.secretWord, null);
+
+  const chosen = drawerView.wordChoices[0];
+  assert.equal(scribbl.handleAction(1, 'choose_word', { word: chosen }).ok, true);
+  assert.equal(scribbl.getStateForPlayer(2).secretWord, null);
+  assert.ok(scribbl.getStateForPlayer(2).wordMask.includes('_'));
+  // Guesser solves word
+  const guessRes = scribbl.handleAction(2, 'guess', { text: chosen });
+  assert.equal(guessRes.ok, true);
+  assert.equal(guessRes.correctGuess, true);
+  assert.ok(scribbl.getStateForPlayer(2).players.find((p) => p.userId === 2).score > 0);
+
+  // 4. Bingo unit checks (anti-cheat claim verification + FREE space)
+  const bingoLedger = new FairnessLedger('bingo', 'TEST4');
+  const bingo = new BingoGame(players, bingoLedger, { autoDraw: false });
+  const bState = bingo.getStateForPlayer(1);
+  assert.equal(bState.myCard[2][2], 'FREE');
+  assert.equal(bState.myDaubed[2][2], true);
+  assert.equal(bState.calledNumbers.length, 1);
+  // False BINGO claim must be rejected
+  const falseClaim = bingo.handleAction(1, 'claim_bingo');
+  assert.equal(falseClaim.ok, false);
+  // Trying to daub an uncalled number must be rejected
+  let uncalledCoords = null;
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < 5; c++) {
+      const val = bState.myCard[r][c];
+      if (val !== 'FREE' && val !== bState.calledNumbers[0]) {
+        uncalledCoords = { r, c };
+        break;
+      }
+    }
+    if (uncalledCoords) break;
+  }
+  const badDaub = bingo.handleAction(1, 'daub_cell', { row: uncalledCoords.r, col: uncalledCoords.c });
+  assert.equal(badDaub.ok, false);
+
+  console.log('✓ Unit tests passed for Ludo, UNO, Scribbl, and Bingo engines.');
+}
+
+async function testIntegrationServer() {
+  const testDbPath = path.join(__dirname, 'test-squadplay.db');
+  if (fs.existsSync(testDbPath)) fs.unlinkSync(testDbPath);
+
+  const port = 3199;
+  const serverProc = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'index.js')], {
+    env: { ...process.env, PORT: String(port), SQUADPLAY_DB_PATH: testDbPath },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Server startup timeout')), 6000);
+    serverProc.stdout.on('data', (chunk) => {
+      if (chunk.toString().includes('listening')) {
+        clearTimeout(timer);
+        resolve();
+      }
+    });
+    serverProc.stderr.on('data', (chunk) => {
+      // ignore non-fatal warnings
+    });
+  });
+
+  const base = `http://localhost:${port}`;
+  const post = async (url, body, token) => {
+    const res = await fetch(`${base}${url}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, data: await res.json() };
+  };
+  const get = async (url, token) => {
+    const res = await fetch(`${base}${url}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    return { status: res.status, data: await res.json() };
+  };
+
+  let s1;
+  let s2;
+
+  try {
+    // Register 2 users
+    const r1 = await post('/api/auth/register', { username: 'p1_hero', password: 'secret', displayName: 'Hero' });
+    const r2 = await post('/api/auth/register', { username: 'p2_nova', password: 'secret', displayName: 'Nova' });
+    assert.equal(r1.status, 200);
+    assert.equal(r2.status, 200);
+
+    // Connect sockets
+    s1 = ioClient(base, { auth: { token: r1.data.token } });
+    s2 = ioClient(base, { auth: { token: r2.data.token } });
+    await Promise.all([
+      new Promise((res) => s1.on('connect', res)),
+      new Promise((res) => s2.on('connect', res)),
+    ]);
+
+    // Friend request & accept
+    const fr = await post('/api/friends/request', { username: 'p2_nova' }, r1.data.token);
+    assert.equal(fr.status, 200);
+    const f2List = await get('/api/friends', r2.data.token);
+    assert.equal(f2List.data.friends.length, 1);
+    const fid = f2List.data.friends[0].friendshipId;
+    const acc = await post(`/api/friends/${fid}/accept`, {}, r2.data.token);
+    assert.equal(acc.status, 200);
+
+    // Personal Message (DM) + real-time delivery check
+    const dmPromise = new Promise((res) => s2.once('new_dm', res));
+    const dmSend = await post(`/api/dms/${r2.data.user.id}`, { content: 'Hey Nova! Ready to play? 🎮' }, r1.data.token);
+    assert.equal(dmSend.status, 200);
+    const dmEvent = await dmPromise;
+    assert.equal(dmEvent.message.content, 'Hey Nova! Ready to play? 🎮');
+
+    // Create Room & Invite Friend
+    const createRes = await new Promise((res) =>
+      s1.emit('create_room', { gameType: 'uno', isPublic: true, name: 'Test Squad' }, res)
+    );
+    assert.equal(createRes.ok, true);
+    const code = createRes.room.code;
+
+    const invitePromise = new Promise((res) => s2.once('room_invite', res));
+    const invRes = await new Promise((res) =>
+      s1.emit('invite_friend', { friendId: r2.data.user.id }, res)
+    );
+    assert.equal(invRes.ok, true);
+    const inviteEv = await invitePromise;
+    assert.equal(inviteEv.roomCode, code);
+
+    // Join Room via Team Code
+    const joinRes = await new Promise((res) => s2.emit('join_room', { code }, res));
+    assert.equal(joinRes.ok, true);
+    assert.equal(joinRes.room.members.length, 2);
+
+    // Chat & Emoji Reaction
+    const chatPromise = new Promise((res) =>
+      s2.on('room_chat_message', (msg) => {
+        if (msg.type === 'user' && msg.text.includes('GLHF')) res(msg);
+      })
+    );
+    s1.emit('room_chat', { text: 'GLHF! 🔥' });
+    const chatMsg = await chatPromise;
+    assert.equal(chatMsg.text, 'GLHF! 🔥');
+
+    const reactPromise = new Promise((res) => s2.once('room_reaction', res));
+    s1.emit('room_reaction', { emoji: '🎉' });
+    const reactEv = await reactPromise;
+    assert.equal(reactEv.emoji, '🎉');
+
+    // Start UNO match & test AI Bot + Spectator + Stats/Leaderboard
+    const addBotRes = await new Promise((res) => s1.emit('add_bot', {}, res));
+    assert.equal(addBotRes.ok, true);
+
+    const startRes = await new Promise((res) => s1.emit('start_game', {}, res));
+    assert.equal(startRes.ok, true);
+
+    // 3rd user joins mid-match as Spectator
+    const r3 = await post('/api/auth/register', { username: 'p3_spec', password: 'secret', displayName: 'Watcher' });
+    assert.equal(r3.status, 200);
+    const s3 = ioClient(base, { auth: { token: r3.data.token } });
+    await new Promise((res) => s3.on('connect', res));
+    const specJoin = await new Promise((res) => s3.emit('join_room', { code, spectate: true }, res));
+    assert.equal(specJoin.ok, true);
+    assert.equal(specJoin.room.spectators.length, 1);
+    // Spectator cannot make game moves
+    const specMove = await new Promise((res) =>
+      s3.emit('game_action', { action: 'draw_card' }, res)
+    );
+    assert.equal(specMove.ok, false);
+    s3.disconnect();
+
+    // Check Stats & Leaderboard endpoints
+    const statsRes = await get('/api/stats/me', r1.data.token);
+    assert.equal(statsRes.status, 200);
+    const lbRes = await get('/api/leaderboard?game=overall', r1.data.token);
+    assert.equal(lbRes.status, 200);
+
+    console.log('✓ Integration tests passed: Auth, Friends, DMs, Team Code, Invites, Chat, Emojis, Bots, Spectators & Leaderboards.');
+  } finally {
+    s1?.disconnect();
+    s2?.disconnect();
+    serverProc.kill();
+    setTimeout(() => {
+      if (fs.existsSync(testDbPath)) {
+        try { fs.unlinkSync(testDbPath); } catch {}
+      }
+      if (fs.existsSync(testDbPath + '-wal')) {
+        try { fs.unlinkSync(testDbPath + '-wal'); } catch {}
+      }
+      if (fs.existsSync(testDbPath + '-shm')) {
+        try { fs.unlinkSync(testDbPath + '-shm'); } catch {}
+      }
+    }, 200);
+  }
+}
+
+(async () => {
+  testGameEnginesUnit();
+  await testIntegrationServer();
+})();

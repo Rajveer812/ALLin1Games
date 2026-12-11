@@ -1,0 +1,552 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  Gamepad2,
+  Users,
+  MessageCircle,
+  LogOut,
+  Bell,
+  Check,
+  X,
+  Trophy,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { Socket } from 'socket.io-client';
+import {
+  apiFetch,
+  createSocketConnection,
+  getStoredToken,
+  setStoredToken,
+} from './lib/api';
+import { sound } from './lib/sound';
+import {
+  DirectMessage,
+  FloatingReaction,
+  FriendItem,
+  GameMeta,
+  GameType,
+  PublicRoomSummary,
+  RoomInvite,
+  RoomState,
+  User,
+} from './types';
+import { AuthScreen } from './components/AuthScreen';
+import { LobbyHub } from './components/LobbyHub';
+import { RoomArena } from './components/RoomArena';
+import { SocialDrawer } from './components/SocialDrawer';
+import { ProfileLeaderboardModal } from './components/ProfileLeaderboardModal';
+
+interface ToastItem {
+  id: string;
+  message: string;
+  tone: 'info' | 'success' | 'error';
+  onClick?: () => void;
+}
+
+export function App() {
+  const [token, setToken] = useState<string | null>(() => getStoredToken());
+  const [user, setUser] = useState<User | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState<boolean>(Boolean(getStoredToken()));
+  const [socket, setSocket] = useState<Socket | null>(null);
+
+  const [games, setGames] = useState<GameMeta[]>([]);
+  const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
+  const [room, setRoom] = useState<RoomState | null>(null);
+  const [friends, setFriends] = useState<FriendItem[]>([]);
+  const [invites, setInvites] = useState<RoomInvite[]>([]);
+  const [reactions, setReactions] = useState<FloatingReaction[]>([]);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const [socialOpen, setSocialOpen] = useState(false);
+  const [socialTab, setSocialTab] = useState<'friends' | 'messages'>('friends');
+  const [selectedDMFriendId, setSelectedDMFriendId] = useState<number | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileTab, setProfileTab] = useState<'profile' | 'leaderboard'>('profile');
+  const [sfxMuted, setSfxMuted] = useState(() => sound.isMuted());
+
+  const pendingJoinRef = useRef<string | null>(
+    new URLSearchParams(window.location.search).get('join')?.toUpperCase() || null
+  );
+
+  const pushToast = useCallback(
+    (message: string, tone: 'info' | 'success' | 'error' = 'info', onClick?: () => void) => {
+      const id = `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [...prev.slice(-3), { id, message, tone, onClick }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 4200);
+    },
+    []
+  );
+
+  // Load game catalog
+  useEffect(() => {
+    apiFetch<{ games: GameMeta[] }>('/api/games')
+      .then((res) => setGames(res.games))
+      .catch(() => {});
+  }, []);
+
+  // Verify existing token
+  useEffect(() => {
+    if (!token) {
+      setCheckingAuth(false);
+      return;
+    }
+    apiFetch<{ user: User }>('/api/auth/me')
+      .then((res) => setUser(res.user))
+      .catch(() => {
+        setStoredToken(null);
+        setToken(null);
+        setUser(null);
+      })
+      .finally(() => setCheckingAuth(false));
+  }, [token]);
+
+  // Connect Socket.IO once authenticated
+  useEffect(() => {
+    if (!token || !user) return;
+    const s = createSocketConnection(token);
+    setSocket(s);
+
+    s.on('connect', () => {
+      if (pendingJoinRef.current) {
+        const code = pendingJoinRef.current;
+        pendingJoinRef.current = null;
+        window.history.replaceState({}, '', '/');
+        s.emit('join_room', { code }, (res: { ok: boolean; error?: string }) => {
+          if (!res?.ok) pushToast(res?.error || `Could not join room ${code}`, 'error');
+        });
+      }
+    });
+
+    s.on('room_state', (nextRoom: RoomState | null) => {
+      setRoom(nextRoom);
+    });
+
+    s.on('public_rooms', (list: PublicRoomSummary[]) => {
+      setPublicRooms(list);
+    });
+
+    s.on('friends_updated', (list: FriendItem[]) => {
+      setFriends(list);
+    });
+
+    s.on('room_chat_message', (msg) => {
+      setRoom((prev) => {
+        if (!prev) return prev;
+        if (prev.chat.some((c) => c.id === msg.id)) return prev;
+        return { ...prev, chat: [...prev.chat.slice(-79), msg] };
+      });
+    });
+
+    s.on('room_reaction', (ev: Omit<FloatingReaction, 'xPercent'>) => {
+      const xPercent = 12 + Math.floor(Math.random() * 72);
+      const item: FloatingReaction = { ...ev, xPercent };
+      setReactions((prev) => [...prev.slice(-14), item]);
+      setTimeout(() => {
+        setReactions((prev) => prev.filter((r) => r.id !== item.id));
+      }, 2500);
+    });
+
+    s.on('room_invite', (inv: RoomInvite) => {
+      sound.playPing();
+      setInvites((prev) => [...prev.filter((i) => i.roomCode !== inv.roomCode), inv]);
+    });
+
+    s.on('friend_request_received', ({ from }: { from: User }) => {
+      sound.playPing();
+      pushToast(`${from.avatarEmoji} ${from.displayName} sent you a friend request!`, 'info', () => {
+        setSocialTab('friends');
+        setSocialOpen(true);
+      });
+    });
+
+    s.on('new_dm', ({ message, fromUser }: { message: DirectMessage; fromUser: User }) => {
+      if (message.sender_id !== user.id) {
+        sound.playPing();
+        pushToast(
+          `💬 ${fromUser.displayName}: ${message.content.slice(0, 45)}`,
+          'info',
+          () => {
+            setSelectedDMFriendId(fromUser.id);
+            setSocialTab('messages');
+            setSocialOpen(true);
+          }
+        );
+      }
+    });
+
+    s.on('kicked_from_room', ({ reason }: { reason: string }) => {
+      setRoom(null);
+      pushToast(reason || 'You were removed from the room.', 'error');
+    });
+
+    s.on('room_toast', ({ message }: { message: string }) => {
+      pushToast(message, 'info');
+    });
+
+    return () => {
+      s.disconnect();
+      setSocket(null);
+    };
+  }, [token, user, pushToast]);
+
+  const handleAuthenticated = (newToken: string, newUser: User) => {
+    setStoredToken(newToken);
+    setToken(newToken);
+    setUser(newUser);
+  };
+
+  const handleLogout = () => {
+    socket?.disconnect();
+    setStoredToken(null);
+    setToken(null);
+    setUser(null);
+    setRoom(null);
+  };
+
+  const handleCreateRoom = (payload: { gameType: GameType; isPublic: boolean; name: string }) => {
+    socket?.emit('create_room', payload, (res: { ok: boolean; error?: string }) => {
+      if (!res?.ok) pushToast(res?.error || 'Could not create room', 'error');
+    });
+  };
+
+  const handleJoinRoom = (code: string, spectate = false) => {
+    socket?.emit('join_room', { code, spectate }, (res: { ok: boolean; error?: string }) => {
+      if (!res?.ok) pushToast(res?.error || 'Could not join room', 'error');
+    });
+  };
+
+  const handleUpdateOptions = (options: Record<string, unknown>) => {
+    socket?.emit('update_room_options', { options }, (res: { ok: boolean; error?: string }) => {
+      if (!res?.ok) pushToast(res?.error || 'Failed to update settings', 'error');
+    });
+  };
+
+  const handleAddBot = () => {
+    socket?.emit('add_bot', {}, (res: { ok: boolean; error?: string }) => {
+      if (!res?.ok) pushToast(res?.error || 'Failed to add AI bot', 'error');
+    });
+  };
+
+  const handleSpectateToPlayer = () => {
+    socket?.emit('spectate_to_player', {}, (res: { ok: boolean; error?: string }) => {
+      if (!res?.ok) pushToast(res?.error || 'Could not join seat', 'error');
+    });
+  };
+
+  const toggleMute = () => {
+    const next = !sfxMuted;
+    sound.setMuted(next);
+    setSfxMuted(next);
+  };
+
+  const handleLeaveRoom = () => {
+    socket?.emit('leave_room', {});
+    setRoom(null);
+  };
+
+  const handleStartGame = () => {
+    socket?.emit('start_game', {}, (res: { ok: boolean; error?: string }) => {
+      if (!res?.ok) pushToast(res?.error || 'Could not start game', 'error');
+    });
+  };
+
+  const handleReturnToLobby = () => {
+    socket?.emit('return_to_lobby', {}, (res: { ok: boolean; error?: string }) => {
+      if (!res?.ok) pushToast(res?.error || 'Failed', 'error');
+    });
+  };
+
+  const handleChangeGame = (gameType: GameType, options?: Record<string, unknown>) => {
+    socket?.emit('change_game', { gameType, options }, (res: { ok: boolean; error?: string }) => {
+      if (!res?.ok) pushToast(res?.error || 'Failed to switch game', 'error');
+    });
+  };
+
+  const handleKickMember = (targetUserId: number) => {
+    socket?.emit('kick_member', { targetUserId }, (res: { ok: boolean; error?: string }) => {
+      if (!res?.ok) pushToast(res?.error || 'Could not kick player', 'error');
+    });
+  };
+
+  const handleInviteFriend = (friendId: number, friendName: string) => {
+    socket?.emit('invite_friend', { friendId }, (res: { ok: boolean; error?: string }) => {
+      if (res?.ok) pushToast(`Invited ${friendName}!`, 'success');
+      else pushToast(res?.error || 'Could not invite', 'error');
+    });
+  };
+
+  const handleGameAction = (action: string, payload?: Record<string, unknown>) => {
+    socket?.emit('game_action', { action, payload }, (res: { ok: boolean; error?: string }) => {
+      if (res && !res.ok && res.error) {
+        pushToast(res.error, 'error');
+      }
+    });
+  };
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-slate-300 text-sm">
+        Connecting to SquadPlay...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen onAuthenticated={handleAuthenticated} />;
+  }
+
+  const pendingRequestsCount = friends.filter(
+    (f) => f.status === 'pending' && f.direction === 'incoming'
+  ).length;
+  const unreadDMsCount = friends
+    .filter((f) => f.status === 'accepted')
+    .reduce((sum, f) => sum + f.unreadDMs, 0);
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-30 bg-slate-950/80 backdrop-blur-xl border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+              <Gamepad2 className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <div className="font-display font-bold text-lg leading-none text-white">
+                Squad<span className="text-cyan-400">Play</span>
+              </div>
+              <div className="text-[10px] text-slate-400">Ludo • Scribbl • UNO • Bingo</div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={toggleMute}
+              className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-300 cursor-pointer"
+              title={sfxMuted ? 'Unmute Sound Effects' : 'Mute Sound Effects'}
+            >
+              {sfxMuted ? <VolumeX className="w-4 h-4 text-rose-300" /> : <Volume2 className="w-4 h-4 text-emerald-300" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setProfileTab('leaderboard');
+                setProfileOpen(true);
+              }}
+              className="px-2.5 sm:px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer"
+              title="Leaderboards & Stats"
+            >
+              <Trophy className="w-4 h-4 text-amber-400" />
+              <span className="hidden md:inline">Ranks</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSocialTab('friends');
+                setSocialOpen(true);
+              }}
+              className="relative px-2.5 sm:px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer"
+            >
+              <Users className="w-4 h-4 text-cyan-400" />
+              <span className="hidden sm:inline">Friends</span>
+              {pendingRequestsCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">
+                  {pendingRequestsCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSocialTab('messages');
+                setSocialOpen(true);
+              }}
+              className="relative px-2.5 sm:px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer"
+            >
+              <MessageCircle className="w-4 h-4 text-indigo-400" />
+              <span className="hidden sm:inline">Messages</span>
+              {unreadDMsCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black">
+                  {unreadDMsCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setProfileTab('profile');
+                setProfileOpen(true);
+              }}
+              className="flex items-center gap-2 pl-2 border-l border-white/10 hover:opacity-85 cursor-pointer"
+              title="My Profile & Stats"
+            >
+              <div
+                className="w-8 h-8 rounded-xl flex items-center justify-center text-sm"
+                style={{ backgroundColor: user.avatarColor }}
+              >
+                {user.avatarEmoji}
+              </div>
+              <div className="hidden md:block text-left text-xs">
+                <div className="font-bold text-white leading-tight">{user.displayName}</div>
+                <div className="text-slate-400 text-[10px]">@{user.username}</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="p-2 rounded-xl hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 cursor-pointer"
+              title="Sign Out"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1">
+        {room ? (
+          <RoomArena
+            room={room}
+            currentUser={user}
+            games={games}
+            friends={friends}
+            socket={socket}
+            reactions={reactions}
+            onLeaveRoom={handleLeaveRoom}
+            onStartGame={handleStartGame}
+            onReturnToLobby={handleReturnToLobby}
+            onChangeGame={handleChangeGame}
+            onUpdateOptions={handleUpdateOptions}
+            onAddBot={handleAddBot}
+            onKickMember={handleKickMember}
+            onSpectateToPlayer={handleSpectateToPlayer}
+            onInviteFriend={handleInviteFriend}
+            onGameAction={handleGameAction}
+            onSendChat={(text) => socket?.emit('room_chat', { text })}
+            onSendReaction={(emoji) => socket?.emit('room_reaction', { emoji })}
+            onToast={pushToast}
+          />
+        ) : (
+          <LobbyHub
+            currentUser={user}
+            games={games}
+            publicRooms={publicRooms}
+            onCreateRoom={handleCreateRoom}
+            onJoinRoom={handleJoinRoom}
+            onOpenFriends={() => {
+              setSocialTab('friends');
+              setSocialOpen(true);
+            }}
+            onOpenLeaderboards={() => {
+              setProfileTab('leaderboard');
+              setProfileOpen(true);
+            }}
+          />
+        )}
+      </main>
+
+      {/* Profile, Stats & Leaderboards Modal */}
+      <ProfileLeaderboardModal
+        open={profileOpen}
+        initialTab={profileTab}
+        onClose={() => setProfileOpen(false)}
+        currentUser={user}
+        onUserUpdated={setUser}
+        onToast={pushToast}
+      />
+
+      {/* Social Drawer (Friends + Personal Messages) */}
+      <SocialDrawer
+        open={socialOpen}
+        initialTab={socialTab}
+        onClose={() => setSocialOpen(false)}
+        currentUser={user}
+        friends={friends}
+        socket={socket}
+        activeRoomCode={room?.code || null}
+        selectedFriendId={selectedDMFriendId}
+        onSelectFriendId={setSelectedDMFriendId}
+        onToast={pushToast}
+      />
+
+      {/* Live Room Invite Cards */}
+      {invites.length > 0 && (
+        <div className="fixed bottom-4 left-4 z-50 space-y-2 max-w-sm w-full pr-8">
+          {invites.map((inv) => (
+            <div
+              key={inv.id}
+              className="rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-cyan-400/50 p-4 shadow-2xl flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-cyan-500/20 flex items-center justify-center text-cyan-300 shrink-0">
+                  <Bell className="w-5 h-5 animate-bounce" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white truncate">
+                    {inv.fromUser.avatarEmoji} {inv.fromUser.displayName} invited you!
+                  </div>
+                  <div className="text-[11px] text-cyan-300 truncate">
+                    {inv.gameName} • Code: {inv.roomCode}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleJoinRoom(inv.roomCode);
+                    setInvites((prev) => prev.filter((i) => i.id !== inv.id));
+                  }}
+                  className="p-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer"
+                  title="Accept & Join"
+                >
+                  <Check className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInvites((prev) => prev.filter((i) => i.id !== inv.id))}
+                  className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                  title="Dismiss"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Toasts */}
+      <div className="fixed bottom-4 right-4 z-50 space-y-2 max-w-xs w-full pointer-events-none">
+        {toasts.map((t) => (
+          <div
+            key={t.id}
+            onClick={t.onClick}
+            className={`pointer-events-auto rounded-2xl px-4 py-3 text-xs font-semibold shadow-2xl border backdrop-blur-xl transition ${
+              t.onClick ? 'cursor-pointer' : ''
+            } ${
+              t.tone === 'error'
+                ? 'bg-rose-950/90 border-rose-500/50 text-rose-100'
+                : t.tone === 'success'
+                  ? 'bg-emerald-950/90 border-emerald-500/50 text-emerald-100'
+                  : 'bg-slate-900/95 border-white/15 text-slate-100'
+            }`}
+          >
+            {t.message}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default App;
