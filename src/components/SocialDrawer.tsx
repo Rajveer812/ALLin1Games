@@ -204,7 +204,7 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs">
-      <div className="w-full max-w-md bg-slate-950/95 border-l border-white/10 h-full flex flex-col shadow-2xl">
+      <div className="w-full max-w-md bg-slate-950/95 border-l border-white/10 h-full flex flex-col shadow-2xl animate-drawer-in">
         {/* Header */}
         <div className="p-4 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2">

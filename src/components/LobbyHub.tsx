@@ -72,7 +72,7 @@ export const LobbyHub: React.FC<LobbyHubProps> = ({
   };
 
   return (
-    <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
+    <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6 animate-fade-up">
       {/* Hero Banner: Team Code + Create Room */}
       <div className="grid lg:grid-cols-[1.2fr_1fr] gap-5">
         <div className="rounded-3xl bg-slate-900/75 border border-white/10 p-6 flex flex-col justify-between gap-5 shadow-xl">
@@ -205,7 +205,7 @@ export const LobbyHub: React.FC<LobbyHubProps> = ({
           {games.map((g) => (
             <div
               key={g.id}
-              className={`rounded-3xl bg-gradient-to-br ${GAME_BG[g.id]} border p-5 flex flex-col justify-between gap-4 transition`}
+              className={`rounded-3xl bg-gradient-to-br ${GAME_BG[g.id]} border p-5 flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-1 hover:shadow-xl`}
             >
               <div className="space-y-3">
                 <div className="w-12 h-12 rounded-2xl bg-slate-950/60 border border-white/10 flex items-center justify-center">

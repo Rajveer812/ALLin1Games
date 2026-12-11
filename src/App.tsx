@@ -484,7 +484,7 @@ export function App() {
           {invites.map((inv) => (
             <div
               key={inv.id}
-              className="rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-cyan-400/50 p-4 shadow-2xl flex items-center justify-between gap-3"
+              className="rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-cyan-400/50 p-4 shadow-2xl flex items-center justify-between gap-3 animate-pop-in"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-cyan-500/20 flex items-center justify-center text-cyan-300 shrink-0">
@@ -531,7 +531,7 @@ export function App() {
           <div
             key={t.id}
             onClick={t.onClick}
-            className={`pointer-events-auto rounded-2xl px-4 py-3 text-xs font-semibold shadow-2xl border backdrop-blur-xl transition ${
+            className={`pointer-events-auto rounded-2xl px-4 py-3 text-xs font-semibold shadow-2xl border backdrop-blur-xl transition animate-pop-in ${
               t.onClick ? 'cursor-pointer' : ''
             } ${
               t.tone === 'error'

@@ -45,6 +45,10 @@ class LudoGame {
     this.turnIndex = 0;
     this.phase = 'roll'; // 'roll' | 'move' | 'finished'
     this.diceValue = null;
+    this.rollSeq = 0;
+    this.lastRoll = null;
+    this.moveSeq = 0;
+    this.lastMove = null;
     this.consecutiveSixes = 0;
     this.legalTokenIndices = [];
     this.lastEvent = `${this.players[0].displayName}'s turn to roll!`;
@@ -80,7 +84,7 @@ class LudoGame {
     return legal;
   }
 
-  advanceTurn() {
+  advanceTurn(customNote = null) {
     this.diceValue = null;
     this.legalTokenIndices = [];
     this.consecutiveSixes = 0;
@@ -104,7 +108,8 @@ class LudoGame {
     }
     this.turnIndex = next;
     this.phase = 'roll';
-    this.lastEvent = `${this.getCurrentPlayer().displayName}'s turn to roll!`;
+    const nextName = this.getCurrentPlayer().displayName;
+    this.lastEvent = customNote ? `${customNote} ${nextName}'s turn!` : `${nextName}'s turn to roll!`;
     this.refreshTurnClock();
   }
 
@@ -197,6 +202,7 @@ class LudoGame {
 
       const roll = randomInt(1, 7);
       this.diceValue = roll;
+      this.rollSeq += 1;
       this.ledger.record('dice_roll', {
         userId,
         color: current.color,
@@ -206,8 +212,15 @@ class LudoGame {
       if (roll === 6) {
         this.consecutiveSixes += 1;
         if (this.consecutiveSixes >= 3) {
-          this.lastEvent = `${current.displayName} rolled three 6s in a row! Turn forfeited.`;
-          this.advanceTurn();
+          this.lastRoll = {
+            seq: this.rollSeq,
+            userId,
+            displayName: current.displayName,
+            color: current.color,
+            value: roll,
+            outcome: 'forfeited',
+          };
+          this.advanceTurn(`${current.displayName} rolled three 6s! Turn forfeited.`);
           return { ok: true, roll, forfeited: true };
         }
       } else {
@@ -218,11 +231,26 @@ class LudoGame {
       this.legalTokenIndices = legal;
 
       if (legal.length === 0) {
-        this.lastEvent = `${current.displayName} rolled ${roll} — no legal moves.`;
-        this.advanceTurn();
+        this.lastRoll = {
+          seq: this.rollSeq,
+          userId,
+          displayName: current.displayName,
+          color: current.color,
+          value: roll,
+          outcome: 'no_moves',
+        };
+        this.advanceTurn(`${current.displayName} rolled ${roll} (no legal moves).`);
         return { ok: true, roll, noMoves: true };
       }
 
+      this.lastRoll = {
+        seq: this.rollSeq,
+        userId,
+        displayName: current.displayName,
+        color: current.color,
+        value: roll,
+        outcome: 'move',
+      };
       this.phase = 'move';
       this.lastEvent = `${current.displayName} rolled a ${roll}! Pick a highlighted token.`;
       this.refreshTurnClock();
@@ -268,6 +296,17 @@ class LudoGame {
         }
       }
 
+      this.moveSeq += 1;
+      this.lastMove = {
+        seq: this.moveSeq,
+        userId,
+        color: current.color,
+        tokenIndex,
+        from: oldProg,
+        to: newProg,
+        captured: capturedInfo,
+      };
+
       this.ledger.record('token_move', {
         userId,
         tokenIndex,
@@ -299,8 +338,7 @@ class LudoGame {
         return { ok: true, bonusRoll: true, captured: capturedInfo };
       }
 
-      this.lastEvent = `${current.displayName} moved a token.`;
-      this.advanceTurn();
+      this.advanceTurn(`${current.displayName} moved a token (${roll}).`);
       return { ok: true };
     }
 
@@ -316,6 +354,8 @@ class LudoGame {
       turnEndsAt: this.turnEndsAt,
       turnTimeSec: this.turnTimeSec,
       diceValue: this.diceValue,
+      lastRoll: this.lastRoll,
+      lastMove: this.lastMove,
       legalTokenIndices: current && current.userId === userId ? this.legalTokenIndices : [],
       lastEvent: this.lastEvent,
       winnerId: this.winnerId,

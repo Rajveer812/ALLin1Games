@@ -510,7 +510,7 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
   const disconnectedPlayers = room.members.filter((m) => !m.online && m.reconnectDeadline);
 
   return (
-    <div className="max-w-7xl mx-auto p-2.5 sm:p-5 space-y-3">
+    <div className="max-w-7xl mx-auto p-2.5 sm:p-5 space-y-3 animate-fade-up">
       {/* Room Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-900/80 border border-white/10 rounded-2xl px-3 sm:px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">

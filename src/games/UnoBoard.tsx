@@ -279,7 +279,7 @@ export const UnoBoard: React.FC<UnoBoardProps> = ({ state, currentUserId, onActi
         </div>
 
         {/* Discard Pile */}
-        <div className="flex flex-col items-center gap-2">
+        <div key={state.topCard.id} className="flex flex-col items-center gap-2 animate-pop-in">
           {renderCard(state.topCard, false, true)}
           <span className="text-[11px] text-slate-400 font-semibold">Top Card</span>
         </div>

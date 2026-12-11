@@ -157,6 +157,23 @@ export interface LudoState {
   turnEndsAt?: number | null;
   turnTimeSec?: number;
   diceValue: number | null;
+  lastRoll?: {
+    seq: number;
+    userId: number;
+    displayName: string;
+    color: 'red' | 'green' | 'yellow' | 'blue';
+    value: number;
+    outcome: 'move' | 'no_moves' | 'forfeited';
+  } | null;
+  lastMove?: {
+    seq: number;
+    userId: number;
+    color: 'red' | 'green' | 'yellow' | 'blue';
+    tokenIndex: number;
+    from: number;
+    to: number;
+    captured: { victimName: string; victimColor: string } | null;
+  } | null;
   legalTokenIndices: number[];
   lastEvent: string;
   winnerId: number | null;

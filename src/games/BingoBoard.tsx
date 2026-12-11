@@ -63,9 +63,10 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({
         <div className="flex items-center gap-3.5">
           {state.lastBall ? (
             <div
+              key={state.lastBall.number}
               className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${getBallBadgeColor(
                 state.lastBall.number
-              )} flex flex-col items-center justify-center shadow-xl ring-2 ring-white/30`}
+              )} flex flex-col items-center justify-center shadow-xl ring-2 ring-white/30 animate-ball-pop`}
             >
               <span className="text-[10px] font-black text-white/90 leading-none">
                 {state.lastBall.label.split('-')[0]}

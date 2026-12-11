@@ -30,6 +30,10 @@ function testGameEnginesUnit() {
   const aliceRoll = ludo.handleAction(1, 'roll_dice');
   assert.equal(aliceRoll.ok, true);
   assert.ok(aliceRoll.roll >= 1 && aliceRoll.roll <= 6);
+  // Opponent (userId 2) must be able to see lastRoll regardless of outcome
+  const oppLudoView = ludo.getStateForPlayer(2);
+  assert.equal(oppLudoView.lastRoll.value, aliceRoll.roll);
+  assert.equal(oppLudoView.lastRoll.userId, 1);
   // Turn timeout auto-plays cleanly
   const ludoTimeout = new LudoGame(players, new FairnessLedger('ludo', 'TMO1'), { turnTimeSec: 15 });
   assert.equal(ludoTimeout.handleTurnTimeout(), true);
