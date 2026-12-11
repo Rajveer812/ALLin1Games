@@ -127,9 +127,9 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({
       </div>
 
       {/* Main Grid: Player's 5x5 Card + Called Balls Board */}
-      <div className="grid lg:grid-cols-[1fr_280px] gap-4 items-start">
+      <div className="grid md:grid-cols-[1fr_260px] gap-3 items-start">
         {/* My 5x5 Card */}
-        <div className="bg-slate-900/75 border border-white/10 rounded-3xl p-4 sm:p-5 max-w-md w-full mx-auto shadow-2xl">
+        <div className="bg-slate-900/75 border border-white/10 rounded-3xl p-3 sm:p-4 max-w-[min(100%,calc(100vh-245px),390px)] w-full mx-auto shadow-2xl">
           <div className="grid grid-cols-5 gap-2 mb-2">
             {HEADERS.map((h) => (
               <div

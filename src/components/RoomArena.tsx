@@ -510,9 +510,9 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
   const disconnectedPlayers = room.members.filter((m) => !m.online && m.reconnectDeadline);
 
   return (
-    <div className="max-w-7xl mx-auto p-2.5 sm:p-5 space-y-3 animate-fade-up">
+    <div className="max-w-[1400px] mx-auto p-2 sm:p-3 lg:px-4 lg:py-2.5 space-y-2.5 animate-fade-up">
       {/* Room Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-900/80 border border-white/10 rounded-2xl px-3 sm:px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-white/10 rounded-2xl px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <div className="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center gap-1.5">
             <span className="text-[10px] uppercase text-indigo-300 font-semibold hidden sm:inline">
@@ -622,7 +622,7 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
       )}
 
       {/* Mobile Tab Switcher (Game vs Chat) */}
-      <div className="xl:hidden grid grid-cols-2 bg-slate-900/90 p-1 rounded-2xl border border-white/10">
+      <div className="lg:hidden grid grid-cols-2 bg-slate-900/90 p-1 rounded-2xl border border-white/10">
         <button
           type="button"
           onClick={() => setMobileTab('game')}
@@ -651,8 +651,8 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
       </div>
 
       {/* Arena Main Layout */}
-      <div className="grid xl:grid-cols-[1fr_320px] gap-4 items-start">
-        <div className={`relative ${mobileTab === 'chat' ? 'hidden xl:block' : 'block'}`}>
+      <div className="grid lg:grid-cols-[1fr_290px] xl:grid-cols-[1fr_320px] gap-3 items-start">
+        <div className={`relative min-w-0 ${mobileTab === 'chat' ? 'hidden lg:block' : 'block'}`}>
           {renderGameStage()}
 
           {/* Floating Emoji Reactions Overlay */}
@@ -671,8 +671,8 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
         </div>
 
         <div
-          className={`xl:h-[640px] h-[68vh] min-h-[380px] ${
-            mobileTab === 'game' ? 'hidden xl:block' : 'block'
+          className={`lg:h-[calc(100vh-132px)] lg:max-h-[680px] h-[68vh] min-h-[360px] ${
+            mobileTab === 'game' ? 'hidden lg:block' : 'block'
           }`}
         >
           <RoomChatPanel

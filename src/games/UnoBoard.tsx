@@ -108,7 +108,7 @@ export const UnoBoard: React.FC<UnoBoardProps> = ({ state, currentUserId, onActi
         disabled={interactive && !card.playable}
         onClick={() => interactive && handleCardClick(card)}
         className={`relative rounded-2xl bg-gradient-to-br ${style.bg} border-2 ${style.border} flex flex-col items-center justify-center shadow-xl select-none transition-all ${
-          large ? 'w-28 h-40' : 'w-20 h-28 sm:w-22 sm:h-32 shrink-0'
+          large ? 'w-22 h-32 sm:w-24 sm:h-36' : 'w-16 h-24 sm:w-20 sm:h-28 shrink-0'
         } ${
           interactive
             ? card.playable
@@ -120,8 +120,8 @@ export const UnoBoard: React.FC<UnoBoardProps> = ({ state, currentUserId, onActi
         <span className="absolute top-1.5 left-2 text-[11px] font-extrabold text-white/90">
           {display}
         </span>
-        <div className="w-12 h-16 rounded-full bg-white/15 backdrop-blur-xs flex items-center justify-center border border-white/25">
-          <span className={`${large ? 'text-4xl' : 'text-2xl'} font-black text-white drop-shadow`}>
+        <div className="w-10 h-14 sm:w-12 sm:h-16 rounded-full bg-white/15 backdrop-blur-xs flex items-center justify-center border border-white/25">
+          <span className={`${large ? 'text-3xl sm:text-4xl' : 'text-xl sm:text-2xl'} font-black text-white drop-shadow`}>
             {display}
           </span>
         </div>
@@ -135,9 +135,9 @@ export const UnoBoard: React.FC<UnoBoardProps> = ({ state, currentUserId, onActi
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-2.5 sm:gap-3">
       {/* Status Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/80 border border-white/10 rounded-2xl px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-white/10 rounded-2xl px-3.5 py-2.5">
         <div className="flex items-center gap-3">
           {state.direction === 1 ? (
             <RotateCw className="w-5 h-5 text-cyan-400" />
@@ -235,23 +235,23 @@ export const UnoBoard: React.FC<UnoBoardProps> = ({ state, currentUserId, onActi
       </div>
 
       {/* Center Table: Draw Pile + Discard Pile + Active Color */}
-      <div className="rounded-3xl bg-slate-900/65 border border-white/10 p-6 flex flex-wrap items-center justify-center gap-8 min-h-[220px]">
+      <div className="rounded-3xl bg-slate-900/65 border border-white/10 p-3 sm:p-4 flex flex-wrap items-center justify-center gap-6 sm:gap-8 min-h-[155px]">
         {/* Draw Pile */}
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-1.5">
           <button
             type="button"
             disabled={!isMyTurn || state.drewThisTurn || state.phase !== 'playing'}
             onClick={() => onAction('draw_card')}
-            className={`w-28 h-40 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-950 border-2 border-white/25 flex flex-col items-center justify-center shadow-2xl transition ${
+            className={`w-22 h-32 sm:w-24 sm:h-36 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-950 border-2 border-white/25 flex flex-col items-center justify-center shadow-2xl transition ${
               isMyTurn && !state.drewThisTurn && state.phase === 'playing'
                 ? 'cursor-pointer hover:-translate-y-1 ring-2 ring-cyan-400/70'
                 : 'opacity-70 cursor-not-allowed'
             }`}
           >
-            <div className="w-16 h-16 rounded-full bg-rose-600/90 flex items-center justify-center border-2 border-amber-300 -rotate-12 shadow">
-              <span className="font-black text-amber-300 text-lg">UNO</span>
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-rose-600/90 flex items-center justify-center border-2 border-amber-300 -rotate-12 shadow">
+              <span className="font-black text-amber-300 text-base sm:text-lg">UNO</span>
             </div>
-            <span className="text-[11px] text-slate-300 mt-3 font-semibold">
+            <span className="text-[10px] sm:text-[11px] text-slate-300 mt-2 font-semibold">
               {isMyTurn && !state.drewThisTurn ? 'Click to Draw' : `${state.deckCount} left`}
             </span>
           </button>

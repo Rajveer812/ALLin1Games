@@ -315,9 +315,9 @@ export const ScribblBoard: React.FC<ScribblBoardProps> = ({
       </div>
 
       {/* Canvas + Players */}
-      <div className="grid lg:grid-cols-[1fr_200px] gap-3 items-start">
-        <div className="space-y-2.5">
-          <div className="relative rounded-3xl overflow-hidden border-2 border-white/15 bg-white shadow-2xl">
+      <div className="grid md:grid-cols-[1fr_185px] gap-3 items-start">
+        <div className="space-y-2">
+          <div className="relative w-full max-w-[min(100%,calc((100vh-265px)*1.6))] mx-auto rounded-3xl overflow-hidden border-2 border-white/15 bg-white shadow-2xl">
             <canvas
               ref={canvasRef}
               width={CANVAS_W}
