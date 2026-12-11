@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Dices, Trophy, Star, Clock, Bot } from 'lucide-react';
-import { LudoState } from '../types';
+import { LudoPlayerState, LudoState } from '../types';
 import { sound } from '../lib/sound';
 
 const MAIN_TRACK_COORDS: Array<[number, number]> = [
@@ -48,11 +48,42 @@ const FINISH_CENTER: Record<string, [number, number]> = {
 
 const SAFE_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 
-const COLOR_HEX: Record<string, { fill: string; light: string; stroke: string; text: string; ring: string }> = {
-  red: { fill: '#ef4444', light: '#fca5a5', stroke: '#991b1b', text: 'text-rose-400', ring: 'ring-rose-400' },
-  green: { fill: '#22c55e', light: '#86efac', stroke: '#166534', text: 'text-emerald-400', ring: 'ring-emerald-400' },
-  yellow: { fill: '#eab308', light: '#fde047', stroke: '#854d0e', text: 'text-amber-300', ring: 'ring-amber-300' },
-  blue: { fill: '#3b82f6', light: '#93c5fd', stroke: '#1e40af', text: 'text-sky-400', ring: 'ring-sky-400' },
+const COLOR_HEX: Record<
+  string,
+  { fill: string; light: string; stroke: string; text: string; bgTint: string; border: string }
+> = {
+  red: {
+    fill: '#ef4444',
+    light: '#fca5a5',
+    stroke: '#991b1b',
+    text: 'text-rose-400',
+    bgTint: 'bg-rose-500/15',
+    border: 'border-rose-500/50',
+  },
+  green: {
+    fill: '#22c55e',
+    light: '#86efac',
+    stroke: '#166534',
+    text: 'text-emerald-400',
+    bgTint: 'bg-emerald-500/15',
+    border: 'border-emerald-500/50',
+  },
+  yellow: {
+    fill: '#eab308',
+    light: '#fde047',
+    stroke: '#854d0e',
+    text: 'text-amber-300',
+    bgTint: 'bg-amber-500/15',
+    border: 'border-amber-400/50',
+  },
+  blue: {
+    fill: '#3b82f6',
+    light: '#93c5fd',
+    stroke: '#1e40af',
+    text: 'text-sky-400',
+    bgTint: 'bg-sky-500/15',
+    border: 'border-sky-500/50',
+  },
 };
 
 const PIP_POSITIONS: Record<number, Array<[number, number]>> = {
@@ -76,30 +107,79 @@ function getTokenBoardPos(color: string, tokenIndex: number, progress: number): 
   return FINISH_CENTER[color];
 }
 
-const DiceFace: React.FC<{ value: number | null; accentColor?: string; rollingKey?: number }> = ({
-  value,
-  accentColor = '#ffffff',
-  rollingKey = 0,
-}) => {
-  const pips = value ? PIP_POSITIONS[value] || [] : [];
+const LudoKingDice: React.FC<{
+  value: number | null;
+  accentColor: string;
+  rollingKey: number;
+  canClickToRoll: boolean;
+  isActiveTurn: boolean;
+  onRoll: () => void;
+}> = ({ value, accentColor, rollingKey, canClickToRoll, isActiveTurn, onRoll }) => {
+  const [animFace, setAnimFace] = useState<number | null>(value);
+  const lastSeqRef = useRef<number>(rollingKey);
+
+  useEffect(() => {
+    if (rollingKey > 0 && rollingKey !== lastSeqRef.current) {
+      lastSeqRef.current = rollingKey;
+      // Brief visual tumble cycle before settling on exact server roll
+      const seqFaces = [((value || 1) % 6) + 1, (((value || 1) + 2) % 6) + 1];
+      setAnimFace(seqFaces[0]);
+      const t1 = setTimeout(() => setAnimFace(seqFaces[1]), 90);
+      const t2 = setTimeout(() => setAnimFace(value), 200);
+      return () => {
+        clearTimeout(t1);
+        clearTimeout(t2);
+      };
+    }
+    setAnimFace(value);
+  }, [rollingKey, value]);
+
+  const pips = animFace ? PIP_POSITIONS[animFace] || [] : [];
+
   return (
-    <div
-      key={rollingKey}
-      className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white shadow-xl flex items-center justify-center border-2 shrink-0 ${
-        rollingKey > 0 ? 'animate-dice-tumble' : ''
+    <button
+      type="button"
+      disabled={!canClickToRoll}
+      onClick={onRoll}
+      title={canClickToRoll ? 'Tap dice to roll!' : undefined}
+      className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center shrink-0 transition-all ${
+        canClickToRoll
+          ? 'bg-gradient-to-br from-white to-slate-100 shadow-xl ring-2 ring-amber-300 cursor-pointer hover:scale-105 animate-bounce'
+          : isActiveTurn
+            ? 'bg-gradient-to-br from-white to-slate-200 shadow-lg ring-2 ring-white/80 cursor-default'
+            : 'bg-slate-800/80 border border-white/15 opacity-55 cursor-default'
       }`}
-      style={{ borderColor: accentColor }}
+      style={
+        isActiveTurn || canClickToRoll
+          ? { boxShadow: `0 0 18px ${accentColor}66` }
+          : undefined
+      }
     >
-      {value ? (
-        <svg viewBox="0 0 100 100" className="w-full h-full p-1">
-          {pips.map(([cx, cy], i) => (
-            <circle key={i} cx={cx} cy={cy} r={10.5} fill="#0f172a" />
-          ))}
-        </svg>
-      ) : (
-        <Dices className="w-6 h-6 text-slate-400" />
-      )}
-    </div>
+      <div
+        key={rollingKey}
+        className={`w-full h-full flex items-center justify-center ${
+          rollingKey > 0 ? 'animate-dice-tumble' : ''
+        }`}
+      >
+        {animFace ? (
+          <svg viewBox="0 0 100 100" className="w-full h-full p-1.5">
+            {pips.map(([cx, cy], i) => (
+              <circle
+                key={i}
+                cx={cx}
+                cy={cy}
+                r={10.5}
+                fill={animFace === 6 ? '#dc2626' : '#0f172a'}
+              />
+            ))}
+          </svg>
+        ) : (
+          <Dices
+            className={`w-6 h-6 ${canClickToRoll ? 'text-slate-900' : 'text-slate-400'}`}
+          />
+        )}
+      </div>
+    </button>
   );
 };
 
@@ -115,7 +195,6 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
   const prevMoveSeqRef = useRef<number>(state.lastMove?.seq || 0);
   const prevPhaseRef = useRef<string>(state.phase);
 
-  // Play dice roll sound & trigger animation for ALL players (including opponents!)
   useEffect(() => {
     const seq = state.lastRoll?.seq || 0;
     if (seq > prevRollSeqRef.current) {
@@ -124,7 +203,6 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
     prevRollSeqRef.current = seq;
   }, [state.lastRoll?.seq]);
 
-  // Play move sound when any player moves a token
   useEffect(() => {
     const mSeq = state.lastMove?.seq || 0;
     if (mSeq > prevMoveSeqRef.current) {
@@ -157,12 +235,103 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
   const activePlayer = state.players.find((p) => p.userId === state.turnUserId);
   const winner = state.players.find((p) => p.userId === state.winnerId);
 
-  const displayedDice = state.diceValue ?? state.lastRoll?.value ?? null;
-  const rollerColor = state.lastRoll
-    ? COLOR_HEX[state.lastRoll.color]?.fill
-    : activePlayer
-      ? COLOR_HEX[activePlayer.color]?.fill
-      : '#e2e8f0';
+  const byColor = (c: 'red' | 'green' | 'blue' | 'yellow'): LudoPlayerState | null =>
+    state.players.find((p) => p.color === c) || null;
+
+  const topLeftPlayer = byColor('red');
+  const topRightPlayer = byColor('green');
+  const bottomLeftPlayer = byColor('blue');
+  const bottomRightPlayer = byColor('yellow');
+
+  const renderCornerDock = (p: LudoPlayerState | null, align: 'left' | 'right') => {
+    if (!p) {
+      return <div className="hidden sm:block" />;
+    }
+    const active = p.userId === state.turnUserId && state.phase !== 'finished';
+    const isMe = p.userId === currentUserId;
+    const canClickDice = active && isMe && state.phase === 'roll';
+    const style = COLOR_HEX[p.color];
+
+    // Show dice face if it's this player's turn OR this player made the most recent roll
+    const isLastRoller = state.lastRoll?.userId === p.userId;
+    const diceVal = active
+      ? state.diceValue ?? (isLastRoller ? state.lastRoll?.value ?? null : null)
+      : isLastRoller
+        ? state.lastRoll?.value ?? null
+        : null;
+    const rollKey = isLastRoller ? state.lastRoll?.seq || 0 : 0;
+
+    return (
+      <div
+        className={`rounded-2xl border p-2 sm:p-2.5 flex items-center justify-between gap-2 transition-all duration-200 ${
+          align === 'right' ? 'flex-row-reverse text-right' : ''
+        } ${
+          active
+            ? `${style.bgTint} ${style.border} shadow-lg ring-1 ring-white/25`
+            : 'bg-slate-900/75 border-white/10 opacity-85'
+        }`}
+      >
+        <div
+          className={`flex items-center gap-2 min-w-0 flex-1 ${
+            align === 'right' ? 'flex-row-reverse' : ''
+          }`}
+        >
+          <div
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-base shrink-0 shadow"
+            style={{ backgroundColor: style.fill }}
+          >
+            {p.avatarEmoji}
+          </div>
+          <div className="min-w-0">
+            <div
+              className={`text-xs font-bold text-white truncate flex items-center gap-1 ${
+                align === 'right' ? 'justify-end' : ''
+              }`}
+            >
+              <span className="truncate">{p.displayName}</span>
+              {isMe && <span className="text-[9px] text-cyan-300">(You)</span>}
+              {p.isBot && <Bot className="w-3 h-3 text-cyan-300 shrink-0" />}
+            </div>
+            <div
+              className={`flex items-center gap-1 mt-1 ${
+                align === 'right' ? 'justify-end' : ''
+              }`}
+            >
+              {p.tokens.map((t, idx) => (
+                <span
+                  key={idx}
+                  className={`h-1.5 w-2.5 sm:w-3 rounded-full ${
+                    t === 56 ? 'bg-emerald-400' : t >= 0 ? 'bg-white/80' : 'bg-white/20'
+                  }`}
+                />
+              ))}
+              {state.winnerId === p.userId && (
+                <Trophy className="w-3.5 h-3.5 text-amber-400 ml-0.5" />
+              )}
+              {active && turnSecLeft !== null && (
+                <span
+                  className={`ml-1 text-[10px] font-extrabold ${
+                    turnSecLeft <= 5 ? 'text-rose-300 animate-pulse' : 'text-cyan-300'
+                  }`}
+                >
+                  {turnSecLeft}s
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <LudoKingDice
+          value={diceVal}
+          accentColor={style.fill}
+          rollingKey={rollKey}
+          canClickToRoll={canClickDice}
+          isActiveTurn={active}
+          onRoll={() => canClickDice && onAction('roll_dice')}
+        />
+      </div>
+    );
+  };
 
   // Build cell color lookup for track cells
   const coloredCells = new Map<string, string>();
@@ -195,7 +364,6 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
     });
   }
 
-  // Flatten tokens in stable order so SVG `<g>` elements reuse DOM nodes and glide smoothly!
   const renderedTokens: Array<{
     key: string;
     userId: number;
@@ -235,64 +403,51 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
     });
   }
 
-  // Sort stably by key so React never remounts `<g>` on position change (preserves CSS transform glide)
-  renderedTokens.sort((a, b) => (a.isLegal === b.isLegal ? a.key.localeCompare(b.key) : a.isLegal ? 1 : -1));
+  renderedTokens.sort((a, b) =>
+    a.isLegal === b.isLegal ? a.key.localeCompare(b.key) : a.isLegal ? 1 : -1
+  );
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* Compact Top Players Strip (always visible on mobile & desktop!) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {state.players.map((p) => {
-          const active = p.userId === state.turnUserId && state.phase !== 'finished';
-          const isMe = p.userId === currentUserId;
-          return (
-            <div
-              key={p.userId}
-              className={`p-2 sm:p-2.5 rounded-2xl border transition-all duration-200 ${
-                active
-                  ? `bg-slate-800/95 border-amber-400 shadow-lg ring-1 ring-amber-400/50 scale-[1.01]`
-                  : 'bg-slate-900/70 border-white/10 opacity-85'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-1.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div
-                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-sm shrink-0 ${
-                      active ? 'ring-2 ring-white' : ''
-                    }`}
-                    style={{ backgroundColor: COLOR_HEX[p.color].fill }}
-                  >
-                    {p.avatarEmoji}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[11px] sm:text-xs font-bold text-white truncate flex items-center gap-1">
-                      {p.displayName}
-                      {isMe && <span className="text-[9px] text-cyan-300">(You)</span>}
-                      {p.isBot && <Bot className="w-3 h-3 text-cyan-300 shrink-0" />}
-                    </div>
-                    <div className="flex items-center gap-1 mt-1">
-                      {p.tokens.map((t, idx) => (
-                        <span
-                          key={idx}
-                          className={`h-1.5 w-3 rounded-full transition-colors ${
-                            t === 56 ? 'bg-emerald-400' : t >= 0 ? 'bg-white/75' : 'bg-white/20'
-                          }`}
-                        />
-                      ))}
-                      <span className="text-[10px] text-slate-400 ml-0.5">{p.finishedCount}/4</span>
-                    </div>
-                  </div>
-                </div>
-                {state.winnerId === p.userId && <Trophy className="w-4 h-4 text-amber-400 shrink-0" />}
-              </div>
-            </div>
-          );
-        })}
+    <div className="flex flex-col gap-2.5 max-w-[560px] mx-auto w-full">
+      {/* Live Status Banner */}
+      <div className="bg-slate-900/85 border border-white/10 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+        <div className="min-w-0 flex items-center gap-2">
+          <span
+            className="w-2.5 h-2.5 rounded-full shrink-0"
+            style={{
+              backgroundColor: activePlayer ? COLOR_HEX[activePlayer.color].fill : '#94a3b8',
+            }}
+          />
+          <span className="font-bold text-white truncate">
+            {state.phase === 'finished'
+              ? `🏆 ${winner?.displayName} Wins Ludo!`
+              : state.lastEvent}
+          </span>
+        </div>
+        {turnSecLeft !== null && state.phase !== 'finished' && (
+          <span
+            className={`px-2 py-0.5 rounded-lg font-extrabold flex items-center gap-1 shrink-0 ${
+              turnSecLeft <= 5 ? 'bg-rose-500/20 text-rose-200' : 'bg-slate-800 text-cyan-300'
+            }`}
+          >
+            <Clock className="w-3 h-3" />
+            {turnSecLeft}s
+          </span>
+        )}
+      </div>
+
+      {/* Top Corner Players (Red = Top-Left, Green = Top-Right) — Ludo King Style */}
+      <div className="grid grid-cols-2 gap-2">
+        {renderCornerDock(topLeftPlayer, 'left')}
+        {renderCornerDock(topRightPlayer, 'right')}
       </div>
 
       {/* 15x15 SVG Ludo Board */}
-      <div className="w-full max-w-[540px] mx-auto bg-slate-950 p-1.5 sm:p-3 rounded-3xl border border-white/15 shadow-2xl">
-        <svg viewBox="0 0 1500 1500" className="w-full h-auto rounded-2xl overflow-hidden bg-slate-100 select-none">
+      <div className="w-full bg-slate-950 p-1.5 sm:p-2.5 rounded-3xl border border-white/15 shadow-2xl">
+        <svg
+          viewBox="0 0 1500 1500"
+          className="w-full h-auto rounded-2xl overflow-hidden bg-slate-100 select-none"
+        >
           <defs>
             <filter id="tokenShadow" x="-30%" y="-30%" width="160%" height="160%">
               <feDropShadow dx="0" dy="6" stdDeviation="5" floodColor="#000000" floodOpacity="0.35" />
@@ -396,7 +551,6 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
                 cursor: tok.isLegal ? 'pointer' : 'default',
               }}
             >
-              {/* Generous invisible tap target for mobile */}
               <circle cx={0} cy={0} r={48} fill="transparent" />
 
               {tok.isLegal && (
@@ -441,78 +595,27 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
         </svg>
       </div>
 
-      {/* Thumb-Zone Dice & Turn Control Tray (shows live dice for BOTH player & opponents!) */}
-      <div className="bg-slate-900/90 border border-white/10 rounded-2xl p-3 sm:px-4 sm:py-3 flex flex-wrap items-center justify-between gap-3 shadow-xl">
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          <DiceFace
-            value={displayedDice}
-            accentColor={rollerColor}
-            rollingKey={state.lastRoll?.seq || 0}
-          />
-          <div className="min-w-0">
-            <div className="text-xs sm:text-sm font-bold text-white truncate">
-              {state.phase === 'finished'
-                ? `🏆 ${winner?.displayName} Wins Ludo!`
-                : isMyTurn
-                  ? state.phase === 'roll'
-                    ? 'Your Turn — Roll the Dice!'
-                    : `Rolled ${state.diceValue} — Tap a glowing token!`
-                  : `${activePlayer?.displayName}'s Turn`}
-            </div>
-            <div className="text-[11px] sm:text-xs text-slate-300 truncate">
-              {state.lastRoll && !isMyTurn
-                ? `${state.lastRoll.displayName} rolled ${state.lastRoll.value}${
-                    state.lastRoll.outcome === 'no_moves'
-                      ? ' (No moves)'
-                      : state.lastRoll.outcome === 'forfeited'
-                        ? ' (Three 6s!)'
-                        : ''
-                  } • ${state.lastEvent}`
-                : state.lastEvent}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
-          {turnSecLeft !== null && state.phase !== 'finished' && (
-            <div
-              className={`px-2.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1 border ${
-                turnSecLeft <= 5
-                  ? 'bg-rose-500/20 border-rose-400 text-rose-200 animate-pulse'
-                  : 'bg-slate-800 border-white/10 text-cyan-300'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              {turnSecLeft}s
-            </div>
-          )}
-
-          {state.phase !== 'finished' && (
-            <button
-              type="button"
-              disabled={!isMyTurn || state.phase !== 'roll'}
-              onClick={() => onAction('roll_dice')}
-              className={`flex-1 sm:flex-none px-5 py-3 rounded-xl font-black text-sm flex items-center justify-center gap-2 transition cursor-pointer ${
-                isMyTurn && state.phase === 'roll'
-                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 shadow-lg shadow-amber-500/30 animate-pulse'
-                  : 'bg-slate-800 text-slate-400 cursor-not-allowed'
-              }`}
-            >
-              <Dices className="w-5 h-5" />
-              {isMyTurn
-                ? state.phase === 'roll'
-                  ? 'Roll Dice'
-                  : `Move (${state.diceValue})`
-                : `${activePlayer?.displayName}'s Roll`}
-            </button>
-          )}
-        </div>
+      {/* Bottom Corner Players (Blue = Bottom-Left, Yellow = Bottom-Right) — Ludo King Style */}
+      <div className="grid grid-cols-2 gap-2">
+        {renderCornerDock(bottomLeftPlayer, 'left')}
+        {renderCornerDock(bottomRightPlayer, 'right')}
       </div>
 
-      {/* Subtle Rules Footer */}
-      <div className="px-3 py-2 rounded-2xl bg-slate-900/50 border border-white/5 text-[11px] text-slate-400 flex items-center justify-center gap-1.5 text-center">
+      {/* Quick Mobile Thumb Roll Prompt when it's your turn to roll */}
+      {state.phase === 'roll' && isMyTurn && (
+        <button
+          type="button"
+          onClick={() => onAction('roll_dice')}
+          className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/25 cursor-pointer"
+        >
+          <Dices className="w-5 h-5" />
+          Tap Here or Your Dice to Roll!
+        </button>
+      )}
+
+      <div className="px-3 py-1.5 rounded-2xl bg-slate-900/50 border border-white/5 text-[11px] text-slate-400 flex items-center justify-center gap-1.5 text-center">
         <Star className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-        <span>Roll 6 to exit yard • Bonus roll on 6, capture, or Home • Star squares are safe!</span>
+        <span>Roll 6 to exit • Bonus roll on 6, capture, or Home • Star squares are safe!</span>
       </div>
     </div>
   );
