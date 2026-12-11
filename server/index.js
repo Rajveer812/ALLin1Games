@@ -4,7 +4,17 @@ const http = require('node:http');
 const express = require('express');
 const { Server } = require('socket.io');
 const { stmts, sanitizeUser, computeBadges } = require('./db');
-const { hashPassword, verifyPassword, signToken, verifyToken, authMiddleware } = require('./auth');
+const {
+  COOKIE_NAME,
+  hashPassword,
+  verifyPassword,
+  signToken,
+  verifyToken,
+  parseCookies,
+  setAuthCookie,
+  clearAuthCookie,
+  authMiddleware,
+} = require('./auth');
 const { GAME_REGISTRY } = require('./games');
 const { RoomManager } = require('./rooms');
 
@@ -130,7 +140,9 @@ app.post('/api/auth/register', (req, res) => {
     now
   );
   const user = sanitizeUser(stmts.findUserById.get(info.lastInsertRowid));
-  const token = signToken(user.id);
+  const token = signToken(user);
+  const remember = req.body.remember !== false;
+  setAuthCookie(req, res, token, remember);
   return res.json({ token, user });
 });
 
@@ -143,12 +155,21 @@ app.post('/api/auth/login', (req, res) => {
   }
   stmts.updateLastSeen.run(Date.now(), row.id);
   const user = sanitizeUser(row);
-  const token = signToken(user.id);
+  const token = signToken(user);
+  const remember = req.body.remember !== false;
+  setAuthCookie(req, res, token, remember);
   return res.json({ token, user });
 });
 
+app.post('/api/auth/logout', (req, res) => {
+  clearAuthCookie(req, res);
+  return res.json({ ok: true });
+});
+
 app.get('/api/auth/me', authMiddleware, (req, res) => {
-  res.json({ user: req.user });
+  const refreshedToken = signToken(req.user);
+  setAuthCookie(req, res, refreshedToken, true);
+  res.json({ user: req.user, token: refreshedToken });
 });
 
 app.put('/api/profile', authMiddleware, (req, res) => {
@@ -367,7 +388,8 @@ app.get('/api/leaderboard', authMiddleware, (req, res) => {
 // ---------------- SOCKET.IO ----------------
 
 io.use((socket, next) => {
-  const token = socket.handshake.auth?.token;
+  const cookies = parseCookies(socket.handshake.headers?.cookie);
+  const token = socket.handshake.auth?.token || cookies[COOKIE_NAME];
   const user = verifyToken(token);
   if (!user) return next(new Error('Unauthorized'));
   socket.user = user;

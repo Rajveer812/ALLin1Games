@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Gamepad2, Sparkles, ShieldCheck, Users } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, getSavedUsernameCookie, setSavedUsernameCookie } from '../lib/api';
 import { User } from '../types';
 
 const AVATAR_EMOJIS = ['🎮', '🦊', '🐼', '🐯', '🐸', '🐙', '🦄', '👾', '🤖', '🧙', '🥷', '👑'];
@@ -11,12 +11,14 @@ interface AuthScreenProps {
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
-  const [mode, setMode] = useState<'login' | 'register'>('register');
-  const [username, setUsername] = useState('');
+  const savedUser = getSavedUsernameCookie();
+  const [mode, setMode] = useState<'login' | 'register'>(savedUser ? 'login' : 'register');
+  const [username, setUsername] = useState(savedUser);
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
   const [avatarEmoji, setAvatarEmoji] = useState('🎮');
   const [avatarColor, setAvatarColor] = useState('#6366f1');
+  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -34,14 +36,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
             password,
             avatarEmoji,
             avatarColor,
+            remember: rememberMe,
           }),
         });
+        if (rememberMe) setSavedUsernameCookie(res.user.username);
         onAuthenticated(res.token, res.user);
       } else {
         const res = await apiFetch<{ token: string; user: User }>('/api/auth/login', {
           method: 'POST',
-          body: JSON.stringify({ username, password }),
+          body: JSON.stringify({ username, password, remember: rememberMe }),
         });
+        if (rememberMe) setSavedUsernameCookie(res.user.username);
         onAuthenticated(res.token, res.user);
       }
     } catch (err) {
@@ -216,6 +221,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               </div>
             )}
           </div>
+
+          <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="rounded accent-indigo-500 w-4 h-4 cursor-pointer"
+            />
+            Keep me logged in for 30 days (saved via secure cookie)
+          </label>
 
           <button
             type="submit"

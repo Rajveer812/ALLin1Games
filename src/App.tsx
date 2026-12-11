@@ -46,7 +46,7 @@ interface ToastItem {
 export function App() {
   const [token, setToken] = useState<string | null>(() => getStoredToken());
   const [user, setUser] = useState<User | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState<boolean>(Boolean(getStoredToken()));
+  const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
   const [socket, setSocket] = useState<Socket | null>(null);
 
   const [games, setGames] = useState<GameMeta[]>([]);
@@ -86,21 +86,23 @@ export function App() {
       .catch(() => {});
   }, []);
 
-  // Verify existing token
+  // Verify existing token or HttpOnly session cookie on load
   useEffect(() => {
-    if (!token) {
-      setCheckingAuth(false);
-      return;
-    }
-    apiFetch<{ user: User }>('/api/auth/me')
-      .then((res) => setUser(res.user))
+    apiFetch<{ user: User; token?: string }>('/api/auth/me')
+      .then((res) => {
+        if (res.token) {
+          setStoredToken(res.token);
+          setToken(res.token);
+        }
+        setUser(res.user);
+      })
       .catch(() => {
         setStoredToken(null);
         setToken(null);
         setUser(null);
       })
       .finally(() => setCheckingAuth(false));
-  }, [token]);
+  }, []);
 
   // Connect Socket.IO once authenticated
   useEffect(() => {
@@ -197,7 +199,8 @@ export function App() {
     setUser(newUser);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     socket?.disconnect();
     setStoredToken(null);
     setToken(null);

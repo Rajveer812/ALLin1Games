@@ -243,7 +243,32 @@ async function testIntegrationServer() {
     const lbRes = await get('/api/leaderboard?game=overall', r1.data.token);
     assert.equal(lbRes.status, 200);
 
-    console.log('✓ Integration tests passed: Auth, Friends, DMs, Team Code, Invites, Chat, Emojis, Bots, Spectators & Leaderboards.');
+    // Check 30-day HttpOnly session cookie persistence
+    const loginResp = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'p1_hero', password: 'secret', remember: true }),
+    });
+    assert.equal(loginResp.status, 200);
+    const setCookieHeader = loginResp.headers.get('set-cookie') || '';
+    assert.ok(setCookieHeader.includes('squadplay_session='));
+    assert.ok(setCookieHeader.includes('HttpOnly'));
+    assert.ok(setCookieHeader.includes('Max-Age=2592000'));
+    const cookiePair = setCookieHeader.split(';')[0];
+
+    const meCookieResp = await fetch(`${base}/api/auth/me`, {
+      headers: { Cookie: cookiePair },
+    });
+    assert.equal(meCookieResp.status, 200);
+    const meCookieData = await meCookieResp.json();
+    assert.equal(meCookieData.user.username, 'p1_hero');
+    assert.ok(meCookieData.token);
+
+    const logoutResp = await fetch(`${base}/api/auth/logout`, { method: 'POST' });
+    assert.equal(logoutResp.status, 200);
+    assert.ok((logoutResp.headers.get('set-cookie') || '').includes('Max-Age=0'));
+
+    console.log('✓ Integration tests passed: Auth, Cookies, Friends, DMs, Team Code, Invites, Chat, Emojis, Bots, Spectators & Leaderboards.');
   } finally {
     s1?.disconnect();
     s2?.disconnect();

@@ -1,6 +1,7 @@
 import { io, Socket } from 'socket.io-client';
 
 const TOKEN_KEY = 'squadplay_token';
+const USERNAME_COOKIE = 'squadplay_last_user';
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -11,6 +12,25 @@ export function setStoredToken(token: string | null) {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
+export function getSavedUsernameCookie(): string {
+  const match = document.cookie
+    .split(';')
+    .map((s) => s.trim())
+    .find((s) => s.startsWith(`${USERNAME_COOKIE}=`));
+  if (!match) return '';
+  try {
+    return decodeURIComponent(match.split('=')[1] || '');
+  } catch {
+    return '';
+  }
+}
+
+export function setSavedUsernameCookie(username: string) {
+  if (!username) return;
+  const maxAge = 60 * 60 * 24 * 30;
+  document.cookie = `${USERNAME_COOKIE}=${encodeURIComponent(username)}; Path=/; Max-Age=${maxAge}; SameSite=Lax`;
+}
+
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers: Record<string, string> = {
@@ -19,7 +39,11 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(path, {
+    credentials: 'include',
+    ...options,
+    headers,
+  });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || `Request failed (${res.status})`);
@@ -27,9 +51,10 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   return data as T;
 }
 
-export function createSocketConnection(token: string): Socket {
+export function createSocketConnection(token?: string | null): Socket {
   return io({
-    auth: { token },
+    auth: token ? { token } : undefined,
+    withCredentials: true,
     autoConnect: true,
     reconnection: true,
     reconnectionDelay: 600,
