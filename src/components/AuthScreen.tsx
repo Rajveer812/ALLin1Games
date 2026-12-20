@@ -57,41 +57,66 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
+    <div className="min-h-screen flex items-center justify-center p-4 animate-fade-up">
       <div className="w-full max-w-4xl grid md:grid-cols-2 gap-6 items-center">
-        <div className="space-y-6 p-4">
+        <div className="space-y-5 p-2 sm:p-4">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs font-semibold">
             <Sparkles className="w-3.5 h-3.5" />
-            4 Fair Party Games in One Place
+            6 Fair Multiplayer Games in One Hub
           </div>
           <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-white">
             Squad<span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-cyan-400 to-purple-400">Play</span>
           </h1>
-          <p className="text-slate-300 text-base leading-relaxed">
+          <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
             Play <span className="text-amber-300 font-semibold">Ludo</span>,{' '}
             <span className="text-cyan-300 font-semibold">Scribbl</span>,{' '}
-            <span className="text-rose-300 font-semibold">UNO</span>, and{' '}
-            <span className="text-violet-300 font-semibold">Bingo</span> with your online friends.
-            Share team codes, send instant invites, chat with emojis, and message friends privately.
+            <span className="text-rose-300 font-semibold">UNO</span>,{' '}
+            <span className="text-violet-300 font-semibold">Bingo</span>,{' '}
+            <span className="text-emerald-300 font-semibold">Pen Fight</span> &amp;{' '}
+            <span className="text-pink-300 font-semibold">Desk Slide</span> with your online friends.
           </p>
 
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            <div className="rounded-2xl bg-white/5 border border-white/10 p-3.5">
+          {/* Live Interactive Player Badge Preview */}
+          <div className="glass-panel rounded-2xl p-4 flex items-center justify-between gap-3 animate-gentle-float">
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shadow-lg ring-2 ring-white/20 transition-all duration-200 shrink-0"
+                style={{ backgroundColor: avatarColor }}
+              >
+                {avatarEmoji}
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-white truncate">
+                  {displayName.trim() || username.trim() || 'Your Player Name'}
+                </div>
+                <div className="text-xs text-slate-400 truncate">
+                  @{username.trim() || 'username'} • ELO 1000
+                </div>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-bold flex items-center gap-1.5 shrink-0">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              Ready
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <div className="glass-panel rounded-2xl p-3.5">
               <ShieldCheck className="w-5 h-5 text-emerald-400 mb-1.5" />
               <div className="text-sm font-semibold text-white">100% Server-Fair</div>
               <div className="text-xs text-slate-400">Crypto RNG + verifiable fairness logs</div>
             </div>
-            <div className="rounded-2xl bg-white/5 border border-white/10 p-3.5">
+            <div className="glass-panel rounded-2xl p-3.5">
               <Users className="w-5 h-5 text-cyan-400 mb-1.5" />
-              <div className="text-sm font-semibold text-white">Friends & DMs</div>
-              <div className="text-xs text-slate-400">Live friend list, invites & personal chat</div>
+              <div className="text-sm font-semibold text-white">Voice, Friends & DMs</div>
+              <div className="text-xs text-slate-400">Push-to-talk voice, invites & personal chat</div>
             </div>
           </div>
         </div>
 
         <form
           onSubmit={handleSubmit}
-          className="rounded-3xl bg-slate-900/80 backdrop-blur-xl border border-white/10 p-6 md:p-8 shadow-2xl space-y-4"
+          className="glass-panel rounded-3xl p-6 md:p-8 shadow-2xl space-y-4"
         >
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">

@@ -48,6 +48,7 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
   const [socket, setSocket] = useState<Socket | null>(null);
+  const [connected, setConnected] = useState(false);
 
   const [games, setGames] = useState<GameMeta[]>([]);
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
@@ -111,6 +112,7 @@ export function App() {
     setSocket(s);
 
     s.on('connect', () => {
+      setConnected(true);
       if (pendingJoinRef.current) {
         const code = pendingJoinRef.current;
         pendingJoinRef.current = null;
@@ -187,8 +189,13 @@ export function App() {
       pushToast(message, 'info');
     });
 
+    s.on('disconnect', () => {
+      setConnected(false);
+    });
+
     return () => {
       s.disconnect();
+      setConnected(false);
       setSocket(null);
     };
   }, [token, user, pushToast]);
@@ -313,14 +320,32 @@ export function App() {
       <header className="sticky top-0 z-30 bg-slate-950/80 backdrop-blur-xl border-b border-white/10">
         <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/25">
               <Gamepad2 className="w-5 h-5 text-white" />
             </div>
             <div>
-              <div className="font-display font-bold text-lg leading-none text-white">
-                Squad<span className="text-cyan-400">Play</span>
+              <div className="font-display font-bold text-lg leading-none text-white flex items-center gap-2">
+                <span>
+                  Squad<span className="text-cyan-400">Play</span>
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ${
+                    connected
+                      ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300'
+                      : 'bg-amber-500/15 border-amber-400/30 text-amber-300'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                    }`}
+                  />
+                  {connected ? 'Live' : 'Sync'}
+                </span>
               </div>
-              <div className="text-[10px] text-slate-400">Ludo • Scribbl • UNO • Bingo</div>
+              <div className="text-[10px] text-slate-400 hidden sm:block">
+                Ludo • Scribbl • UNO • Bingo • Pen Fight • Desk Slide
+              </div>
             </div>
           </div>
 

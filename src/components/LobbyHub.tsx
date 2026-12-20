@@ -34,6 +34,15 @@ const GAME_BG: Record<GameType, string> = {
   deskslide: 'from-pink-500/20 to-fuchsia-600/10 border-pink-400/30 hover:border-pink-400/60',
 };
 
+const GAME_TAGS: Record<GameType, string> = {
+  ludo: 'Classic Board',
+  scribbl: 'Draw & Guess',
+  uno: 'Card Party',
+  bingo: '75-Ball Live',
+  penfight: 'Desk Physics',
+  deskslide: '3-Piece Strategy',
+};
+
 interface LobbyHubProps {
   currentUser: User;
   games: GameMeta[];
@@ -77,15 +86,23 @@ export const LobbyHub: React.FC<LobbyHubProps> = ({
     });
   };
 
+  const livePlayerTotal = publicRooms.reduce((sum, r) => sum + r.playerCount, 0);
+
   return (
-    <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6 animate-fade-up">
+    <div className="max-w-6xl mx-auto p-3 sm:p-6 space-y-6 animate-fade-up">
       {/* Hero Banner: Team Code + Create Room */}
       <div className="grid lg:grid-cols-[1.2fr_1fr] gap-5">
-        <div className="rounded-3xl bg-slate-900/75 border border-white/10 p-6 flex flex-col justify-between gap-5 shadow-xl">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Fair Server-Side RNG • Real-Time WebSockets
+        <div className="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Fair Server RNG
+              </div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-xs font-semibold">
+                <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+                {publicRooms.length} Public Room{publicRooms.length === 1 ? '' : 's'} • {livePlayerTotal} Playing
+              </div>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-white">
               Ready to play, {currentUser.displayName}? {currentUser.avatarEmoji}
@@ -134,7 +151,7 @@ export const LobbyHub: React.FC<LobbyHubProps> = ({
         {/* Create Room Card */}
         <form
           onSubmit={handleCreateSubmit}
-          className="rounded-3xl bg-slate-900/75 border border-white/10 p-6 space-y-4 shadow-xl"
+          className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4"
         >
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -211,18 +228,23 @@ export const LobbyHub: React.FC<LobbyHubProps> = ({
           {games.map((g) => (
             <div
               key={g.id}
-              className={`rounded-3xl bg-gradient-to-br ${GAME_BG[g.id]} border p-5 flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-1 hover:shadow-xl`}
+              className={`group rounded-3xl bg-gradient-to-br ${GAME_BG[g.id]} border p-5 flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl`}
             >
               <div className="space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-slate-950/60 border border-white/10 flex items-center justify-center">
-                  {GAME_ICONS[g.id]}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-950/70 border border-white/15 flex items-center justify-center group-hover:scale-110 transition-transform duration-200">
+                    {GAME_ICONS[g.id]}
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-slate-950/55 border border-white/10 text-[10px] font-bold uppercase tracking-wider text-slate-200">
+                    {GAME_TAGS[g.id]}
+                  </span>
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-white">{g.name}</h3>
                   <p className="text-xs text-slate-300 mt-1 leading-relaxed">{g.tagline}</p>
                 </div>
               </div>
-              <div className="flex items-center justify-between pt-2">
+              <div className="flex items-center justify-between pt-2 border-t border-white/10">
                 <span className="text-xs font-semibold text-slate-300">
                   {g.minPlayers}–{g.maxPlayers} Players
                 </span>
@@ -246,13 +268,14 @@ export const LobbyHub: React.FC<LobbyHubProps> = ({
       </div>
 
       {/* Live Public Rooms */}
-      <div className="rounded-3xl bg-slate-900/70 border border-white/10 p-5">
+      <div className="glass-panel rounded-3xl p-5">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-base font-bold text-white flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
             <Globe className="w-4 h-4 text-cyan-400" />
             Live Public Rooms ({publicRooms.length})
           </h2>
-          <span className="text-xs text-slate-400">Instant 1-click join</span>
+          <span className="text-xs text-slate-400">Instant 1-click join or watch</span>
         </div>
 
         {publicRooms.length === 0 ? (
@@ -261,36 +284,48 @@ export const LobbyHub: React.FC<LobbyHubProps> = ({
           </div>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {publicRooms.map((r) => (
-              <div
-                key={r.code}
-                className="p-4 rounded-2xl bg-slate-950/70 border border-white/10 flex items-center justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-white truncate">{r.name}</div>
-                  <div className="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
-                    <span className="text-cyan-300 font-semibold">{r.gameName}</span>
-                    <span>•</span>
-                    <span>
+            {publicRooms.map((r) => {
+              const fillPct = Math.min(100, Math.round((r.playerCount / r.maxPlayers) * 100));
+              return (
+                <div
+                  key={r.code}
+                  className="p-4 rounded-2xl bg-slate-950/75 border border-white/10 hover:border-cyan-400/40 transition space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-white truncate">{r.name}</div>
+                      <div className="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
+                        <span className="text-cyan-300 font-semibold">{r.gameName}</span>
+                        <span>•</span>
+                        <span className="font-mono text-slate-300">{r.code}</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onJoinRoom(r.code, r.inProgress || r.playerCount >= r.maxPlayers)}
+                      className={`px-3.5 py-2 rounded-xl text-white text-xs font-bold shrink-0 cursor-pointer ${
+                        r.inProgress || r.playerCount >= r.maxPlayers
+                          ? 'bg-violet-600 hover:bg-violet-500'
+                          : 'bg-indigo-600 hover:bg-indigo-500'
+                      }`}
+                    >
+                      {r.inProgress || r.playerCount >= r.maxPlayers ? 'Watch' : 'Join'}
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-indigo-500 transition-all duration-300"
+                        style={{ width: `${fillPct}%` }}
+                      />
+                    </div>
+                    <span className="text-[11px] font-semibold text-slate-400">
                       {r.playerCount}/{r.maxPlayers}
                     </span>
-                    <span>•</span>
-                    <span className="font-mono text-slate-300">{r.code}</span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onJoinRoom(r.code, r.inProgress || r.playerCount >= r.maxPlayers)}
-                  className={`px-3.5 py-2 rounded-xl text-white text-xs font-bold shrink-0 cursor-pointer ${
-                    r.inProgress || r.playerCount >= r.maxPlayers
-                      ? 'bg-violet-600 hover:bg-violet-500'
-                      : 'bg-indigo-600 hover:bg-indigo-500'
-                  }`}
-                >
-                  {r.inProgress || r.playerCount >= r.maxPlayers ? 'Watch' : 'Join'}
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

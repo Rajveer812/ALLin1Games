@@ -29,6 +29,7 @@ import {
 import { RoomChatPanel } from './RoomChatPanel';
 import { FairnessModal } from './FairnessModal';
 import { VoiceChatBar } from './VoiceChatBar';
+import { VictoryConfetti } from './VictoryConfetti';
 import { LudoBoard } from '../games/LudoBoard';
 import { ScribblBoard } from '../games/ScribblBoard';
 import { UnoBoard } from '../games/UnoBoard';
@@ -705,6 +706,8 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
         onClose={() => setFairnessOpen(false)}
         fairness={room.game ? room.game.fairness : null}
       />
+
+      <VictoryConfetti active={room.game?.phase === 'finished'} />
     </div>
   );
 };
