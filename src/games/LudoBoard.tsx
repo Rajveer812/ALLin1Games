@@ -462,15 +462,18 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
           <div>{renderCornerDock(bottomLeftPlayer, 'left')}</div>
         </div>
 
-        {/* 15x15 SVG Ludo Board — Viewport-fitted for Laptop Screens */}
-        <div className="w-full max-w-[min(100%,calc(100vh-205px),510px)] mx-auto bg-slate-950 p-1.5 sm:p-2 rounded-3xl border border-white/15 shadow-2xl">
+        {/* 15x15 SVG Ludo Board — Classic Ludo King Wooden Frame & Viewport-fitted */}
+        <div className="w-full max-w-[min(100%,calc(100vh-205px),510px)] mx-auto bg-gradient-to-br from-amber-800 via-amber-900 to-amber-950 p-2 sm:p-2.5 rounded-3xl border-2 border-amber-500/40 shadow-2xl">
         <svg
           viewBox="0 0 1500 1500"
-          className="w-full h-auto rounded-2xl overflow-hidden bg-slate-100 select-none"
+          className="w-full h-auto rounded-2xl overflow-hidden bg-white select-none ring-2 ring-amber-950/60"
         >
           <defs>
             <filter id="tokenShadow" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="6" stdDeviation="5" floodColor="#000000" floodOpacity="0.35" />
+              <feDropShadow dx="0" dy="7" stdDeviation="5" floodColor="#000000" floodOpacity="0.4" />
+            </filter>
+            <filter id="yardInnerShadow" x="-10%" y="-10%" width="120%" height="120%">
+              <feDropShadow dx="0" dy="4" stdDeviation="6" floodColor="#000000" floodOpacity="0.22" />
             </filter>
           </defs>
 
@@ -488,6 +491,9 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
               const customFill = coloredCells.get(`${r},${c}`);
               const trackIdx = MAIN_TRACK_COORDS.findIndex(([tr, tc]) => tr === r && tc === c);
               const isSafe = trackIdx !== -1 && SAFE_INDICES.has(trackIdx);
+              const isStartCell = trackIdx === 0 || trackIdx === 13 || trackIdx === 26 || trackIdx === 39;
+              const startRotation =
+                trackIdx === 0 ? 0 : trackIdx === 13 ? 90 : trackIdx === 26 ? 180 : 270;
 
               return (
                 <g key={`cell-${r}-${c}`}>
@@ -496,20 +502,28 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
                     y={r * 100}
                     width={100}
                     height={100}
-                    fill={customFill || '#f8fafc'}
+                    fill={customFill || (isSafe ? '#f1f5f9' : '#ffffff')}
                     stroke="#cbd5e1"
-                    strokeWidth={2}
+                    strokeWidth={2.5}
                   />
-                  {isSafe && (
-                    <text
-                      x={c * 100 + 50}
-                      y={r * 100 + 66}
-                      textAnchor="middle"
-                      fontSize="50"
-                      fill={customFill ? '#ffffff' : '#64748b'}
-                    >
-                      ★
-                    </text>
+                  {isStartCell && (
+                    <g transform={`translate(${c * 100 + 50}, ${r * 100 + 50}) rotate(${startRotation})`}>
+                      <path
+                        d="M -22,-8 L 4,-8 L 4,-20 L 26,0 L 4,20 L 4,8 L -22,8 Z"
+                        fill="#ffffff"
+                        fillOpacity={0.92}
+                      />
+                    </g>
+                  )}
+                  {isSafe && !isStartCell && (
+                    <polygon
+                      points="0,-30 8,-10 29,-10 12,4 18,25 0,13 -18,25 -12,4 -29,-10 -8,-10"
+                      transform={`translate(${c * 100 + 50}, ${r * 100 + 52})`}
+                      fill="none"
+                      stroke="#64748b"
+                      strokeWidth={4.5}
+                      strokeLinejoin="round"
+                    />
                   )}
                 </g>
               );
@@ -533,34 +547,50 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
                 stroke="#1e293b"
                 strokeWidth={4}
               />
-              <rect x={yard.x + 85} y={yard.y + 85} width={430} height={430} rx={44} fill="#ffffff" />
+              <rect
+                x={yard.x + 82}
+                y={yard.y + 82}
+                width={436}
+                height={436}
+                rx={48}
+                fill="#ffffff"
+                filter="url(#yardInnerShadow)"
+              />
               {YARD_SLOTS[yard.color].map(([sr, sc], idx) => (
-                <circle
-                  key={idx}
-                  cx={sc * 100 + 50}
-                  cy={sr * 100 + 50}
-                  r={56}
-                  fill={COLOR_HEX[yard.color].light}
-                  stroke={COLOR_HEX[yard.color].stroke}
-                  strokeWidth={4}
-                />
+                <g key={idx}>
+                  <circle
+                    cx={sc * 100 + 50}
+                    cy={sr * 100 + 50}
+                    r={58}
+                    fill={COLOR_HEX[yard.color].fill}
+                    stroke={COLOR_HEX[yard.color].stroke}
+                    strokeWidth={3}
+                  />
+                  <circle
+                    cx={sc * 100 + 50}
+                    cy={sr * 100 + 50}
+                    r={44}
+                    fill="#ffffff"
+                    fillOpacity={0.28}
+                  />
+                </g>
               ))}
             </g>
           ))}
 
           {/* Center 3x3 Finish Home */}
           <g>
-            <polygon points="600,600 750,750 600,900" fill={COLOR_HEX.red.fill} stroke="#0f172a" strokeWidth={3} />
-            <polygon points="600,600 900,600 750,750" fill={COLOR_HEX.green.fill} stroke="#0f172a" strokeWidth={3} />
-            <polygon points="900,600 900,900 750,750" fill={COLOR_HEX.yellow.fill} stroke="#0f172a" strokeWidth={3} />
-            <polygon points="600,900 900,900 750,750" fill={COLOR_HEX.blue.fill} stroke="#0f172a" strokeWidth={3} />
-            <circle cx={750} cy={750} r={46} fill="#0f172a" />
+            <polygon points="600,600 750,750 600,900" fill={COLOR_HEX.red.fill} stroke="#1e293b" strokeWidth={3} />
+            <polygon points="600,600 900,600 750,750" fill={COLOR_HEX.green.fill} stroke="#1e293b" strokeWidth={3} />
+            <polygon points="900,600 900,900 750,750" fill={COLOR_HEX.yellow.fill} stroke="#1e293b" strokeWidth={3} />
+            <polygon points="600,900 900,900 750,750" fill={COLOR_HEX.blue.fill} stroke="#1e293b" strokeWidth={3} />
+            <circle cx={750} cy={750} r={48} fill="#0f172a" stroke="#facc15" strokeWidth={4} />
             <text x={750} y={766} textAnchor="middle" fontSize="42" fill="#facc15">
               👑
             </text>
           </g>
 
-          {/* Smooth Gliding Tokens */}
+          {/* Smooth Gliding 3D Pawn Tokens */}
           {renderedTokens.map((tok) => (
             <g
               key={tok.key}
@@ -576,39 +606,51 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
               {tok.isLegal && (
                 <circle
                   cx={0}
-                  cy={0}
-                  r={45 * tok.scale}
+                  cy={8}
+                  r={42 * tok.scale}
                   fill="none"
                   stroke="#0f172a"
-                  strokeWidth={8}
+                  strokeWidth={7}
                   strokeDasharray="12 6"
                 >
                   <animateTransform
                     attributeName="transform"
                     type="rotate"
-                    from="0 0 0"
-                    to="360 0 0"
-                    dur="1.8s"
+                    from="0 0 8"
+                    to="360 0 8"
+                    dur="1.6s"
                     repeatCount="indefinite"
                   />
                 </circle>
               )}
 
-              <g filter="url(#tokenShadow)">
-                <circle
-                  cx={0}
-                  cy={0}
-                  r={34 * tok.scale}
+              {/* Classic Ludo King 3D Pawn / Pin Piece */}
+              <g
+                transform={`scale(${tok.scale})`}
+                filter="url(#tokenShadow)"
+              >
+                {/* Ground base rim */}
+                <ellipse cx={0} cy={14} rx={27} ry={13} fill={COLOR_HEX[tok.color].stroke} />
+                <ellipse cx={0} cy={11} rx={25} ry={11} fill={COLOR_HEX[tok.color].fill} stroke="#ffffff" strokeWidth={3.5} />
+                {/* Tapered pawn body */}
+                <path
+                  d="M -18,10 Q -14,-8 -7,-16 L 7,-16 Q 14,-8 18,10 Z"
                   fill={COLOR_HEX[tok.color].fill}
                   stroke="#ffffff"
-                  strokeWidth={6}
+                  strokeWidth={3}
+                  strokeLinejoin="round"
                 />
+                {/* Pawn spherical head */}
                 <circle
                   cx={0}
-                  cy={0}
-                  r={16 * tok.scale}
-                  fill={tok.isLegal ? '#ffffff' : COLOR_HEX[tok.color].stroke}
+                  cy={-21}
+                  r={17}
+                  fill={COLOR_HEX[tok.color].fill}
+                  stroke="#ffffff"
+                  strokeWidth={3.5}
                 />
+                {/* Specular gloss highlight */}
+                <circle cx={-5} cy={-26} r={5} fill="#ffffff" fillOpacity={0.75} />
               </g>
             </g>
           ))}
