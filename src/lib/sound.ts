@@ -77,6 +77,16 @@ class SoundEngine {
     this.tone(740, 0.09, 'sine', 0.05, 0);
   }
 
+  playPenFlick() {
+    this.tone(240, 0.06, 'triangle', 0.08, 0);
+    this.tone(420, 0.08, 'sine', 0.06, 0.03);
+  }
+
+  playKnockOff() {
+    this.tone(360, 0.08, 'sawtooth', 0.07, 0);
+    this.tone(180, 0.16, 'triangle', 0.08, 0.06);
+  }
+
   playWinFanfare() {
     this.tone(523.25, 0.14, 'triangle', 0.09, 0);
     this.tone(659.25, 0.14, 'triangle', 0.09, 0.12);

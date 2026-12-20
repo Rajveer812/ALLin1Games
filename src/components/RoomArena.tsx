@@ -33,6 +33,8 @@ import { LudoBoard } from '../games/LudoBoard';
 import { ScribblBoard } from '../games/ScribblBoard';
 import { UnoBoard } from '../games/UnoBoard';
 import { BingoBoard } from '../games/BingoBoard';
+import { PenFightBoard } from '../games/PenFightBoard';
+import { DeskSlideBoard } from '../games/DeskSlideBoard';
 
 const CUSTOM_PACK_PRESETS = [
   { label: 'Tech & Coding', words: 'algorithm, firewall, database, typescript, docker, kubernetes, neural network, keyboard, cloud, debugging' },
@@ -120,7 +122,11 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
   const isHost = room.hostId === currentUser.id;
   const isSpectator = Boolean(room.spectators?.some((s) => s.userId === currentUser.id));
   const activeMeta = games.find((g) => g.id === room.gameType);
-  const supportsBots = room.gameType === 'ludo' || room.gameType === 'uno';
+  const supportsBots =
+    room.gameType === 'ludo' ||
+    room.gameType === 'uno' ||
+    room.gameType === 'penfight' ||
+    room.gameType === 'deskslide';
   const onlineFriends = friends.filter(
     (f) =>
       f.status === 'accepted' &&
@@ -300,10 +306,13 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3 text-xs">
-              {(room.gameType === 'ludo' || room.gameType === 'uno') && (
+              {(room.gameType === 'ludo' ||
+                room.gameType === 'uno' ||
+                room.gameType === 'penfight' ||
+                room.gameType === 'deskslide') && (
                 <div className="space-y-1">
                   <label className="text-slate-400 font-semibold flex items-center gap-1">
-                    <Clock className="w-3 h-3" /> Turn Clock (Ludo / UNO)
+                    <Clock className="w-3 h-3" /> Turn Clock
                   </label>
                   <div className="flex gap-1.5">
                     {[0, 15, 30, 45].map((sec) => (
@@ -489,6 +498,12 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
     }
     if (room.game.gameType === 'uno') {
       return <UnoBoard state={room.game} currentUserId={currentUser.id} onAction={onGameAction} />;
+    }
+    if (room.game.gameType === 'penfight') {
+      return <PenFightBoard state={room.game} currentUserId={currentUser.id} onAction={onGameAction} />;
+    }
+    if (room.game.gameType === 'deskslide') {
+      return <DeskSlideBoard state={room.game} currentUserId={currentUser.id} onAction={onGameAction} />;
     }
     return (
       <BingoBoard

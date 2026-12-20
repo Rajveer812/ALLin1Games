@@ -53,7 +53,12 @@ class RoomManager {
             this.broadcastRoomState(room, false);
           }
         }
-      } else if (room.gameType === 'ludo' || room.gameType === 'uno') {
+      } else if (
+        room.gameType === 'ludo' ||
+        room.gameType === 'uno' ||
+        room.gameType === 'penfight' ||
+        room.gameType === 'deskslide'
+      ) {
         const current = room.game.getCurrentPlayer?.();
         // AI Bot turn pacing (~850ms)
         if (current && current.isBot) {
@@ -269,8 +274,9 @@ class RoomManager {
     if (room.game && room.game.phase !== 'finished') {
       throw new Error('Cannot add bots during an active match');
     }
-    if (room.gameType !== 'ludo' && room.gameType !== 'uno') {
-      throw new Error('AI bots are currently supported for Ludo and UNO');
+    const botGames = ['ludo', 'uno', 'penfight', 'deskslide'];
+    if (!botGames.includes(room.gameType)) {
+      throw new Error('AI bots are supported for Ludo, UNO, Pen Fight, and Desk Slide');
     }
     const meta = GAME_REGISTRY[room.gameType];
     if (room.members.length >= meta.maxPlayers) {
@@ -368,7 +374,8 @@ class RoomManager {
       throw new Error('Finish or reset current game before switching');
     }
     // Strip bots if switching to a game that doesn't support bots
-    if (gameType !== 'ludo' && gameType !== 'uno') {
+    const botGames = ['ludo', 'uno', 'penfight', 'deskslide'];
+    if (!botGames.includes(gameType)) {
       room.members = room.members.filter((m) => !m.isBot);
     }
     if (room.members.length > meta.maxPlayers) {

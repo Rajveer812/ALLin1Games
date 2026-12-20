@@ -11,6 +11,8 @@ import {
   Users,
   ShieldCheck,
   Sparkles,
+  Crosshair,
+  GitCommitHorizontal,
 } from 'lucide-react';
 import { GameMeta, GameType, PublicRoomSummary, User } from '../types';
 
@@ -19,6 +21,8 @@ const GAME_ICONS: Record<GameType, React.ReactNode> = {
   scribbl: <Brush className="w-7 h-7 text-cyan-300" />,
   uno: <Layers className="w-7 h-7 text-rose-300" />,
   bingo: <Grid3X3 className="w-7 h-7 text-violet-300" />,
+  penfight: <Crosshair className="w-7 h-7 text-emerald-300" />,
+  deskslide: <GitCommitHorizontal className="w-7 h-7 text-pink-300" />,
 };
 
 const GAME_BG: Record<GameType, string> = {
@@ -26,6 +30,8 @@ const GAME_BG: Record<GameType, string> = {
   scribbl: 'from-cyan-500/20 to-sky-600/10 border-cyan-400/30 hover:border-cyan-400/60',
   uno: 'from-rose-500/20 to-red-600/10 border-rose-400/30 hover:border-rose-400/60',
   bingo: 'from-violet-500/20 to-purple-600/10 border-violet-400/30 hover:border-violet-400/60',
+  penfight: 'from-emerald-500/20 to-teal-600/10 border-emerald-400/30 hover:border-emerald-400/60',
+  deskslide: 'from-pink-500/20 to-fuchsia-600/10 border-pink-400/30 hover:border-pink-400/60',
 };
 
 interface LobbyHubProps {
@@ -198,10 +204,10 @@ export const LobbyHub: React.FC<LobbyHubProps> = ({
         </form>
       </div>
 
-      {/* 4 Game Showcase Cards */}
+      {/* 6 Game Showcase Cards */}
       <div>
         <h2 className="text-lg font-bold text-white mb-3">Choose Your Game</h2>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {games.map((g) => (
             <div
               key={g.id}

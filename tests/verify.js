@@ -9,6 +9,8 @@ const { LudoGame } = require('../server/games/ludo');
 const { UnoGame } = require('../server/games/uno');
 const { ScribblGame } = require('../server/games/scribbl');
 const { BingoGame } = require('../server/games/bingo');
+const { PenFightGame } = require('../server/games/penfight');
+const { DeskSlideGame } = require('../server/games/deskslide');
 
 function testGameEnginesUnit() {
   const players = [
@@ -101,7 +103,35 @@ function testGameEnginesUnit() {
   const badDaub = bingo.handleAction(1, 'daub_cell', { row: uncalledCoords.r, col: uncalledCoords.c });
   assert.equal(badDaub.ok, false);
 
-  console.log('✓ Unit tests passed for Ludo, UNO, Scribbl, and Bingo engines.');
+  // 5. Pen Fight unit checks
+  const penLedger = new FairnessLedger('penfight', 'TEST5');
+  const penGame = new PenFightGame(players, penLedger);
+  assert.equal(penGame.getStateForPlayer(1).phase, 'aim');
+  assert.equal(penGame.handleAction(2, 'flick', { angle: 0, power: 0.5 }).ok, false);
+  const flickRes = penGame.handleAction(1, 'flick', { angle: 0, power: 0.8 });
+  assert.equal(flickRes.ok, true);
+  assert.ok(penGame.getStateForPlayer(2).lastShot.frames.length > 1);
+
+  // 6. Desk Slide (3-Piece Line Slide) unit checks
+  const dsLedger = new FairnessLedger('deskslide', 'TEST6');
+  const dsGame = new DeskSlideGame(players, dsLedger);
+  assert.equal(dsGame.phase, 'placing');
+  // Place 3 pieces each without winning yet
+  assert.equal(dsGame.handleAction(1, 'place', { node: 0 }).ok, true);
+  assert.equal(dsGame.handleAction(2, 'place', { node: 1 }).ok, true);
+  assert.equal(dsGame.handleAction(1, 'place', { node: 2 }).ok, true);
+  assert.equal(dsGame.handleAction(2, 'place', { node: 4 }).ok, true);
+  assert.equal(dsGame.handleAction(1, 'place', { node: 6 }).ok, true);
+  assert.equal(dsGame.handleAction(2, 'place', { node: 3 }).ok, true);
+  // Now all 6 placed -> phase must transition to 'sliding'
+  assert.equal(dsGame.phase, 'sliding');
+  // Non-adjacent slide (0 -> 8) must fail
+  assert.equal(dsGame.handleAction(1, 'slide', { from: 0, to: 8 }).ok, false);
+  // Adjacent slide along left edge? Node 3 is occupied by P2, node 1 is occupied by P2, node 4 is occupied.
+  // Node 2 -> 5 is empty and adjacent!
+  assert.equal(dsGame.handleAction(1, 'slide', { from: 2, to: 5 }).ok, true);
+
+  console.log('✓ Unit tests passed for Ludo, UNO, Scribbl, Bingo, Pen Fight, and Desk Slide engines.');
 }
 
 async function testIntegrationServer() {

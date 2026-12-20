@@ -242,7 +242,7 @@ export const ProfileLeaderboardModal: React.FC<ProfileLeaderboardModalProps> = (
           ) : (
             <div className="space-y-4">
               <div className="flex flex-wrap gap-1.5">
-                {(['overall', 'ludo', 'scribbl', 'uno', 'bingo'] as const).map((g) => (
+                {(['overall', 'ludo', 'scribbl', 'uno', 'bingo', 'penfight', 'deskslide'] as const).map((g) => (
                   <button
                     key={g}
                     type="button"

@@ -2,6 +2,8 @@ const { LudoGame } = require('./ludo');
 const { ScribblGame } = require('./scribbl');
 const { UnoGame } = require('./uno');
 const { BingoGame } = require('./bingo');
+const { PenFightGame } = require('./penfight');
+const { DeskSlideGame } = require('./deskslide');
 
 const GAME_REGISTRY = {
   ludo: {
@@ -39,6 +41,24 @@ const GAME_REGISTRY = {
     maxPlayers: 12,
     accent: '#8b5cf6',
     Engine: BingoGame,
+  },
+  penfight: {
+    id: 'penfight',
+    name: 'Pen Fight',
+    tagline: 'Flick your pen on the school desk & knock rivals off!',
+    minPlayers: 2,
+    maxPlayers: 4,
+    accent: '#10b981',
+    Engine: PenFightGame,
+  },
+  deskslide: {
+    id: 'deskslide',
+    name: 'Desk Slide',
+    tagline: '3-piece school classic: place, slide on lines & align 3!',
+    minPlayers: 2,
+    maxPlayers: 2,
+    accent: '#ec4899',
+    Engine: DeskSlideGame,
   },
 };
 

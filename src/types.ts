@@ -1,4 +1,4 @@
-export type GameType = 'ludo' | 'scribbl' | 'uno' | 'bingo';
+export type GameType = 'ludo' | 'scribbl' | 'uno' | 'bingo' | 'penfight' | 'deskslide';
 
 export interface User {
   id: number;
@@ -281,7 +281,92 @@ export interface BingoState {
   fairness: FairnessSummary;
 }
 
-export type AnyGameState = LudoState | ScribblState | UnoState | BingoState;
+export interface PenFightPlayerState {
+  userId: number;
+  username: string;
+  displayName: string;
+  avatarEmoji: string;
+  avatarColor: string;
+  isBot?: boolean;
+  penColor: string;
+  capColor: string;
+  penName: string;
+  x: number;
+  y: number;
+  angle: number;
+  alive: boolean;
+}
+
+export interface PenFightState {
+  gameType: 'penfight';
+  phase: 'aim' | 'finished';
+  deskWidth: number;
+  deskHeight: number;
+  deskMargin: number;
+  turnUserId: number;
+  turnEndsAt?: number | null;
+  turnTimeSec?: number;
+  lastShot?: {
+    seq: number;
+    shooterId: number;
+    shooterName: string;
+    frames: Array<
+      Array<{
+        userId: number;
+        x: number;
+        y: number;
+        angle: number;
+        alive: boolean;
+      }>
+    >;
+    knockedOff: number[];
+  } | null;
+  lastEvent: string;
+  winnerId: number | null;
+  players: PenFightPlayerState[];
+  fairness: FairnessSummary;
+}
+
+export interface DeskSlideState {
+  gameType: 'deskslide';
+  phase: 'placing' | 'sliding' | 'finished';
+  turnUserId: number;
+  turnEndsAt?: number | null;
+  turnTimeSec?: number;
+  board: Array<{ seat: 0 | 1; itemIndex: number } | null>;
+  winningLine: number[] | null;
+  lastMove?: {
+    seq: number;
+    type: 'place' | 'slide';
+    seat: 0 | 1;
+    from?: number;
+    to: number;
+  } | null;
+  lastEvent: string;
+  winnerId: number | null;
+  mySeat: 0 | 1 | null;
+  players: Array<{
+    userId: number;
+    username: string;
+    displayName: string;
+    avatarEmoji: string;
+    avatarColor: string;
+    isBot?: boolean;
+    seat: 0 | 1;
+    color: string;
+    items: string[];
+    placedCount: number;
+  }>;
+  fairness: FairnessSummary;
+}
+
+export type AnyGameState =
+  | LudoState
+  | ScribblState
+  | UnoState
+  | BingoState
+  | PenFightState
+  | DeskSlideState;
 
 export interface RoomState {
   code: string;
