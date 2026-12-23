@@ -78,6 +78,34 @@ function testGameEnginesUnit() {
   assert.equal(guessRes.correctGuess, true);
   assert.ok(scribbl.getStateForPlayer(2).players.find((p) => p.userId === 2).score > 0);
 
+  // 3b. Scribbl difficulty levels & non-repeating words across turns/matches
+  const { WORD_LEVELS } = require('../server/wordBank');
+  const sharedUsed = new Set();
+  const sHard1 = new ScribblGame(players, new FairnessLedger('scribbl', 'TH1'), {
+    difficulty: 'hard',
+    usedWords: sharedUsed,
+  });
+  const hardChoices1 = sHard1.getStateForPlayer(1).wordChoices;
+  assert.equal(hardChoices1.length, 3);
+  assert.ok(hardChoices1.every((w) => WORD_LEVELS.hard.includes(w)));
+  // Second match sharing usedWords must NOT offer any of the first match's 3 choices
+  const sHard2 = new ScribblGame(players, new FairnessLedger('scribbl', 'TH2'), {
+    difficulty: 'hard',
+    usedWords: sharedUsed,
+  });
+  const hardChoices2 = sHard2.getStateForPlayer(1).wordChoices;
+  assert.equal(hardChoices2.length, 3);
+  assert.ok(hardChoices2.every((w) => !hardChoices1.includes(w)));
+  // Easy & mixed tiers
+  const sEasy = new ScribblGame(players, new FairnessLedger('scribbl', 'TE1'), { difficulty: 'easy' });
+  assert.ok(sEasy.getStateForPlayer(1).wordChoices.every((w) => WORD_LEVELS.easy.includes(w)));
+  const sMixed = new ScribblGame(players, new FairnessLedger('scribbl', 'TM1'), { difficulty: 'mixed' });
+  const mixChoices = sMixed.getStateForPlayer(1).wordChoices;
+  assert.equal(mixChoices.length, 3);
+  assert.ok(WORD_LEVELS.easy.includes(mixChoices[0]));
+  assert.ok(WORD_LEVELS.medium.includes(mixChoices[1]));
+  assert.ok(WORD_LEVELS.hard.includes(mixChoices[2]));
+
   // 4. Bingo unit checks (anti-cheat claim verification + FREE space)
   const bingoLedger = new FairnessLedger('bingo', 'TEST4');
   const bingo = new BingoGame(players, bingoLedger, { autoDraw: false });

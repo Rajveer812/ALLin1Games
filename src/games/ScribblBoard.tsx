@@ -273,10 +273,23 @@ export const ScribblBoard: React.FC<ScribblBoardProps> = ({
     <div className="flex flex-col gap-3">
       {/* Top Info Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/80 border border-white/10 rounded-2xl px-4 py-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           <div className="px-3 py-1 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-xs font-bold">
             Round {state.round}/{state.totalRounds}
           </div>
+          {state.difficulty && (
+            <div
+              className={`px-2.5 py-1 rounded-xl text-[11px] font-bold uppercase border ${
+                state.difficulty === 'hard'
+                  ? 'bg-rose-500/15 border-rose-400/30 text-rose-300'
+                  : state.difficulty === 'easy'
+                    ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300'
+                    : 'bg-amber-500/15 border-amber-400/30 text-amber-300'
+              }`}
+            >
+              {state.difficulty}
+            </div>
+          )}
           <div className="flex items-center gap-1.5 text-sm font-bold text-amber-300">
             <Clock className="w-4 h-4" />
             {secondsLeft}s

@@ -197,6 +197,7 @@ export interface ScribblDrawEvent {
 export interface ScribblState {
   gameType: 'scribbl';
   phase: 'choosing' | 'drawing' | 'turn_end' | 'finished';
+  difficulty?: 'easy' | 'medium' | 'hard' | 'mixed';
   round: number;
   totalRounds: number;
   drawerUserId: number;

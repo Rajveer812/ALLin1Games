@@ -1,5 +1,5 @@
 const { shuffle, randomInt } = require('../fairness');
-const { WORD_BANK } = require('../wordBank');
+const { WORD_LEVELS, WORD_BANK } = require('../wordBank');
 
 function levenshtein(a, b) {
   const m = a.length;
@@ -25,6 +25,8 @@ class ScribblGame {
     this.totalRounds = Math.min(Math.max(Number(options.rounds) || 3, 1), 6);
     this.drawTimeSec = Math.min(Math.max(Number(options.drawTimeSec) || 75, 30), 120);
     this.chooseTimeSec = 15;
+    const validDifficulties = ['easy', 'medium', 'hard', 'mixed'];
+    this.difficulty = validDifficulties.includes(options.difficulty) ? options.difficulty : 'medium';
 
     // Parse optional custom word pack
     const rawCustom = Array.isArray(options.customWords)
@@ -34,8 +36,13 @@ class ScribblGame {
           .map((w) => w.trim())
           .filter((w) => w.length >= 2 && w.length <= 28);
     this.customWords = Array.from(new Set(rawCustom.map((w) => w.toLowerCase())));
+
+    const basePool =
+      this.difficulty === 'mixed'
+        ? WORD_BANK
+        : WORD_LEVELS[this.difficulty] || WORD_LEVELS.medium;
     this.wordPool =
-      this.customWords.length >= 3 ? [...this.customWords] : [...this.customWords, ...WORD_BANK];
+      this.customWords.length >= 3 ? [...this.customWords] : [...this.customWords, ...basePool];
 
     this.players = players.map((p) => ({
       userId: p.userId,
@@ -55,7 +62,8 @@ class ScribblGame {
     this.revealedIndices = new Set();
     this.guessedUserIds = new Set();
     this.canvasHistory = []; // stroke/fill/clear events for late joiners
-    this.usedWords = new Set();
+    // Reuse room-level usedWords Set if provided so words never repeat across games
+    this.usedWords = options.usedWords instanceof Set ? options.usedWords : new Set();
     this.phaseEndsAt = Date.now() + this.chooseTimeSec * 1000;
     this.winnerId = null;
     this.lastEvent = '';
@@ -68,12 +76,35 @@ class ScribblGame {
   }
 
   pickWordChoices() {
+    if (this.difficulty === 'mixed' && this.customWords.length < 3) {
+      const picks = [];
+      for (const lvl of ['easy', 'medium', 'hard']) {
+        let pool = WORD_LEVELS[lvl].filter((w) => !this.usedWords.has(w));
+        if (pool.length === 0) {
+          // Clear only this tier's words from usedWords
+          for (const w of WORD_LEVELS[lvl]) this.usedWords.delete(w);
+          pool = [...WORD_LEVELS[lvl]];
+        }
+        const chosen = shuffle(pool)[0];
+        if (chosen) {
+          picks.push(chosen);
+          this.usedWords.add(chosen);
+        }
+      }
+      return picks;
+    }
+
     let available = this.wordPool.filter((w) => !this.usedWords.has(w));
     if (available.length < 3) {
-      this.usedWords.clear();
+      // Only clear words belonging to this pool before picking
+      for (const w of this.wordPool) this.usedWords.delete(w);
       available = [...this.wordPool];
     }
     const choices = shuffle(available).slice(0, 3);
+    // Mark ALL 3 offered choices as used so other players never get repeated options
+    for (const c of choices) {
+      this.usedWords.add(c);
+    }
     return choices;
   }
 
@@ -183,14 +214,22 @@ class ScribblGame {
       }
 
       const totalMs = this.drawTimeSec * 1000;
-      // Progressive hints at 50% and 25% time left
-      if (remainingMs < totalMs * 0.5 && this.revealedIndices.size === 0) {
-        this.revealOneHint();
-        return true;
-      }
-      if (remainingMs < totalMs * 0.25 && this.revealedIndices.size === 1) {
-        this.revealOneHint();
-        return true;
+      if (this.difficulty === 'hard') {
+        // Hard mode: only 1 late hint at 25% time remaining
+        if (remainingMs < totalMs * 0.25 && this.revealedIndices.size === 0) {
+          this.revealOneHint();
+          return true;
+        }
+      } else {
+        // Progressive hints at 50% and 25% time left
+        if (remainingMs < totalMs * 0.5 && this.revealedIndices.size === 0) {
+          this.revealOneHint();
+          return true;
+        }
+        if (remainingMs < totalMs * 0.25 && this.revealedIndices.size === 1) {
+          this.revealOneHint();
+          return true;
+        }
       }
       return false;
     }
@@ -325,6 +364,7 @@ class ScribblGame {
     const state = {
       gameType: 'scribbl',
       phase: this.phase,
+      difficulty: this.difficulty,
       round: this.round,
       totalRounds: this.totalRounds,
       drawerUserId: drawer ? drawer.userId : null,

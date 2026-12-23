@@ -117,9 +117,11 @@ class RoomManager {
         reconnectGraceSec: 60,
         rounds: 3,
         drawTimeSec: 75,
+        difficulty: 'medium',
         customWords: '',
         ...(options || {}),
       },
+      scribblUsedWords: new Set(),
       members: [
         {
           userId: hostUser.id,
@@ -410,7 +412,10 @@ class RoomManager {
     room.matchRecorded = false;
     room.lastBingoDrawAt = Date.now();
     room.lastBotActionAt = Date.now();
-    room.game = new meta.Engine(room.members, ledger, room.options);
+    room.game = new meta.Engine(room.members, ledger, {
+      ...room.options,
+      usedWords: room.scribblUsedWords,
+    });
 
     this.pushSystemChat(room, `Started ${meta.name}! Fair seed committed: ${ledger.seedHash.slice(0, 12)}...`);
     this.broadcastRoomState(room, true);

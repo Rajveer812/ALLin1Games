@@ -140,6 +140,7 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
   const reconnectGraceSec = Number(room.options?.reconnectGraceSec) || 60;
   const scribblRounds = Number(room.options?.rounds) || 3;
   const scribblDrawTime = Number(room.options?.drawTimeSec) || 75;
+  const scribblDifficulty = String(room.options?.difficulty || 'medium');
 
   const copyCode = async () => {
     await navigator.clipboard.writeText(room.code);
@@ -357,9 +358,39 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
               </div>
             </div>
 
-            {/* Scribbl Custom Words & Rounds */}
+            {/* Scribbl Custom Words, Difficulty & Rounds */}
             {room.gameType === 'scribbl' && (
               <div className="space-y-3 pt-2 border-t border-white/10 text-xs">
+                <div className="space-y-1">
+                  <label className="text-slate-400 font-semibold">Word Difficulty Level</label>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {([
+                      { id: 'easy', label: 'Easy' },
+                      { id: 'medium', label: 'Medium' },
+                      { id: 'hard', label: 'Hard' },
+                      { id: 'mixed', label: 'Mixed' },
+                    ] as const).map((lvl) => (
+                      <button
+                        key={lvl.id}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() => onUpdateOptions({ difficulty: lvl.id })}
+                        className={`py-1.5 rounded-lg font-bold transition ${
+                          scribblDifficulty === lvl.id
+                            ? lvl.id === 'hard'
+                              ? 'bg-rose-600 text-white'
+                              : lvl.id === 'easy'
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-cyan-600 text-white'
+                            : 'bg-slate-900 text-slate-400'
+                        } ${isHost ? 'cursor-pointer hover:bg-slate-800' : 'cursor-default'}`}
+                      >
+                        {lvl.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label className="text-slate-400 font-semibold">Rounds</label>
