@@ -4,6 +4,18 @@ class SoundEngine {
   private ctx: AudioContext | null = null;
   private muted: boolean = localStorage.getItem(MUTE_KEY) === '1';
 
+  constructor() {
+    if (typeof window !== 'undefined') {
+      const unlock = () => {
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      };
+      window.addEventListener('touchstart', unlock, { passive: true });
+      window.addEventListener('pointerdown', unlock, { passive: true });
+    }
+  }
+
   isMuted() {
     return this.muted;
   }

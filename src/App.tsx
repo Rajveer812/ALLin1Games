@@ -60,6 +60,15 @@ interface ToastItem {
   onClick?: () => void;
 }
 
+function getSafeNotificationPermission(): NotificationPermission | 'unsupported' {
+  try {
+    if (typeof Notification === 'undefined') return 'unsupported';
+    return Notification.permission;
+  } catch {
+    return 'unsupported';
+  }
+}
+
 export function App() {
   const [token, setToken] = useState<string | null>(() => getStoredToken());
   const [user, setUser] = useState<User | null>(null);
@@ -82,8 +91,14 @@ export function App() {
   const [profileTab, setProfileTab] = useState<'profile' | 'leaderboard'>('profile');
   const [sfxMuted, setSfxMuted] = useState(() => sound.isMuted());
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [showIosInstallHint, setShowIosInstallHint] = useState(false);
   const [updateBanner, setUpdateBanner] = useState<{ version: string; notes: string } | null>(null);
   const initialBuildIdRef = useRef<string | null>(null);
+
+  const isIosBrowser =
+    typeof navigator !== 'undefined' &&
+    /iPad|iPhone|iPod/.test(navigator.userAgent) &&
+    !(window.navigator as unknown as { standalone?: boolean }).standalone;
   const [mutedFriendIds, setMutedFriendIds] = useState<number[]>(() => {
     try {
       const raw = localStorage.getItem('squadplay_muted_friends');
@@ -168,8 +183,7 @@ export function App() {
     if (
       typeof document !== 'undefined' &&
       document.hidden &&
-      typeof Notification !== 'undefined' &&
-      Notification.permission === 'granted'
+      getSafeNotificationPermission() === 'granted'
     ) {
       try {
         new Notification(title, { body });
@@ -429,7 +443,7 @@ export function App() {
   return (
     <div className="min-h-dvh flex flex-col overflow-x-hidden">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-30 bg-slate-950/80 backdrop-blur-xl border-b border-white/10">
+      <header className="sticky top-0 z-30 bg-slate-950/80 backdrop-blur-xl border-b border-white/10 pt-[env(safe-area-inset-top)]">
         <div className="max-w-7xl mx-auto px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/25">
@@ -462,13 +476,17 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {installPrompt && (
+            {(installPrompt || isIosBrowser) && (
               <button
                 type="button"
                 onClick={async () => {
-                  await installPrompt.prompt();
-                  await installPrompt.userChoice;
-                  setInstallPrompt(null);
+                  if (installPrompt) {
+                    await installPrompt.prompt();
+                    await installPrompt.userChoice;
+                    setInstallPrompt(null);
+                  } else {
+                    setShowIosInstallHint((v) => !v);
+                  }
                 }}
                 className="px-2.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-xs font-bold flex items-center gap-1.5 shadow cursor-pointer"
                 title="Install SquadPlay App"
@@ -478,7 +496,7 @@ export function App() {
                 <span className="hidden sm:inline">Install</span>
               </button>
             )}
-            {typeof Notification !== 'undefined' && Notification.permission === 'default' && (
+            {getSafeNotificationPermission() === 'default' && (
               <button
                 type="button"
                 onClick={() => {
@@ -661,6 +679,27 @@ export function App() {
           onToast={pushToast}
         />
       </Suspense>
+
+      {/* iOS Add to Home Screen Guide */}
+      {showIosInstallHint && (
+        <div className="fixed bottom-4 left-3.5 right-3.5 sm:max-w-sm z-50 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-cyan-400/50 p-4 shadow-2xl flex items-start justify-between gap-3 animate-pop-in">
+          <div className="text-xs text-slate-200 space-y-1">
+            <div className="font-bold text-white">Install SquadPlay on iPhone / iPad</div>
+            <p className="text-slate-300">
+              Tap Safari&apos;s <span className="font-bold text-cyan-300">Share</span> button at the bottom, then choose{' '}
+              <span className="font-bold text-white">&quot;Add to Home Screen&quot;</span>.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowIosInstallHint(false)}
+            className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 cursor-pointer"
+            aria-label="Close iOS install instructions"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* App Update Available Banner */}
       {updateBanner && (

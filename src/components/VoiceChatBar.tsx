@@ -107,6 +107,7 @@ export const VoiceChatBar: React.FC<VoiceChatBarProps> = ({
           audioElsRef.current.set(remoteUserId, audio);
         }
         audio.srcObject = ev.streams[0];
+        audio.play().catch(() => {});
       };
 
       if (initiator) {

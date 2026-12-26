@@ -89,8 +89,14 @@ export const WordHuntBoard: React.FC<WordHuntBoardProps> = ({
     handleTileTap(idx);
   };
 
-  const handleTilePointerEnter = (idx: number) => {
+  const handleGridPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isSwipingRef.current || state.phase !== 'playing') return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const tileEl = el?.closest('[data-tile-idx]') as HTMLElement | null;
+    if (!tileEl) return;
+    const idx = Number(tileEl.dataset.tileIdx);
+    if (!Number.isInteger(idx)) return;
+
     setSelectedPath((prev) => {
       if (prev.length === 0) return [idx];
       const last = prev[prev.length - 1];
@@ -152,7 +158,10 @@ export const WordHuntBoard: React.FC<WordHuntBoardProps> = ({
       <div className="grid md:grid-cols-[1fr_260px] gap-3 items-start">
         <div className="space-y-2.5">
           {/* 5x5 Letter Grid */}
-          <div className="w-full max-w-[min(100%,calc(100vh-300px),365px)] mx-auto bg-slate-950/90 border border-white/15 rounded-3xl p-3 shadow-2xl select-none touch-none">
+          <div
+            onPointerMove={handleGridPointerMove}
+            className="w-full max-w-[min(100%,calc(100vh-300px),365px)] mx-auto bg-slate-950/90 border border-white/15 rounded-3xl p-3 shadow-2xl select-none touch-none"
+          >
             <div className="grid grid-cols-5 gap-2">
               {state.grid.map((letter, idx) => {
                 const posInPath = selectedPath.indexOf(idx);
@@ -169,9 +178,9 @@ export const WordHuntBoard: React.FC<WordHuntBoardProps> = ({
                   <button
                     key={idx}
                     type="button"
+                    data-tile-idx={idx}
                     disabled={state.phase !== 'playing'}
                     onPointerDown={() => handleTilePointerDown(idx)}
-                    onPointerEnter={() => handleTilePointerEnter(idx)}
                     className={`relative aspect-square rounded-2xl font-black text-xl sm:text-2xl flex items-center justify-center transition-all cursor-pointer border-2 ${
                       isSelected
                         ? 'bg-gradient-to-br from-teal-400 to-cyan-500 text-slate-950 border-white scale-95 shadow-lg'

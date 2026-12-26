@@ -697,7 +697,7 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
                   <div ref={messagesEndRef} />
                 </div>
 
-                <form onSubmit={sendDM} className="p-3 border-t border-white/10 flex items-center gap-2">
+                <form onSubmit={sendDM} className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 flex items-center gap-2">
                   <EmojiPickerButton
                     align="left"
                     onSelect={(em) => setDmText((prev) => `${prev}${em}`)}
