@@ -295,37 +295,60 @@ export const PenFightBoard: React.FC<PenFightBoardProps> = ({
             />
           ))}
 
-          {/* Slingshot Aim Guide */}
-          {isMyTurn && myVisualPen?.alive && aimPreview && (
-            <g>
-              <line
-                x1={myVisualPen.x}
-                y1={myVisualPen.y}
-                x2={myVisualPen.x + Math.cos(aimPreview.angle) * (60 + aimPreview.power * 160)}
-                y2={myVisualPen.y + Math.sin(aimPreview.angle) * (60 + aimPreview.power * 160)}
-                stroke="#fde047"
-                strokeWidth={5}
-                strokeDasharray="10 6"
-                strokeLinecap="round"
-              />
-              <circle
-                cx={myVisualPen.x + Math.cos(aimPreview.angle) * (60 + aimPreview.power * 160)}
-                cy={myVisualPen.y + Math.sin(aimPreview.angle) * (60 + aimPreview.power * 160)}
-                r={9}
-                fill="#fde047"
-              />
-              <text
-                x={myVisualPen.x}
-                y={myVisualPen.y - 26}
-                textAnchor="middle"
-                fontSize="16"
-                fontWeight="bold"
-                fill="#fef08a"
-              >
-                {Math.round(aimPreview.power * 100)}%
-              </text>
-            </g>
-          )}
+          {/* Slingshot Pull-Back Arrow (rendered behind the pen) */}
+          {isMyTurn && myVisualPen?.alive && aimPreview && (() => {
+            const pullAngle = aimPreview.angle + Math.PI;
+            const pullLen = 36 + aimPreview.power * 130;
+            const pullX = myVisualPen.x + Math.cos(pullAngle) * pullLen;
+            const pullY = myVisualPen.y + Math.sin(pullAngle) * pullLen;
+            const fwdLen = 50 + aimPreview.power * 120;
+            const fwdX = myVisualPen.x + Math.cos(aimPreview.angle) * fwdLen;
+            const fwdY = myVisualPen.y + Math.sin(aimPreview.angle) * fwdLen;
+            const deg = (pullAngle * 180) / Math.PI;
+
+            return (
+              <g>
+                {/* Subtle forward sight line */}
+                <line
+                  x1={myVisualPen.x}
+                  y1={myVisualPen.y}
+                  x2={fwdX}
+                  y2={fwdY}
+                  stroke="#ffffff"
+                  strokeOpacity={0.35}
+                  strokeWidth={2.5}
+                  strokeDasharray="6 6"
+                  strokeLinecap="round"
+                />
+                <circle cx={fwdX} cy={fwdY} r={4.5} fill="#ffffff" fillOpacity={0.5} />
+
+                {/* Main pull-back dragging arrow behind the pen */}
+                <line
+                  x1={myVisualPen.x}
+                  y1={myVisualPen.y}
+                  x2={pullX}
+                  y2={pullY}
+                  stroke="#fde047"
+                  strokeWidth={5.5}
+                  strokeLinecap="round"
+                />
+                <g transform={`translate(${pullX}, ${pullY}) rotate(${deg})`}>
+                  <polygon points="14,0 -8,-10 -4,0 -8,10" fill="#fde047" />
+                  <circle cx={0} cy={0} r={11} fill="#fde047" fillOpacity={0.22} stroke="#fde047" strokeWidth={2} />
+                </g>
+                <text
+                  x={pullX}
+                  y={pullY - 18}
+                  textAnchor="middle"
+                  fontSize="15"
+                  fontWeight="bold"
+                  fill="#fef08a"
+                >
+                  {Math.round(aimPreview.power * 100)}%
+                </text>
+              </g>
+            );
+          })()}
 
           {/* Render Pens */}
           {visualPens.map((vp) => {
