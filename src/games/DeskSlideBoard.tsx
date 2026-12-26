@@ -215,20 +215,18 @@ export const DeskSlideBoard: React.FC<DeskSlideBoardProps> = ({
             />
           )}
 
-          {/* 9 Intersection Nodes */}
+          {/* 9 Intersection Nodes (Pads & Empty Targets) */}
           {NODE_COORDS.map(([cx, cy], idx) => {
             const cell = state.board[idx];
-            const owner = cell ? state.players[cell.seat] : null;
             const isSelected = selectedNode === idx;
             const isSlideTarget = validSlideTargets.includes(idx);
             const isPlaceTarget = isMyTurn && state.phase === 'placing' && !cell;
             const isOwnPiece =
               isMyTurn && state.phase === 'sliding' && cell && cell.seat === state.mySeat;
-            const isWinningNode = state.winningLine?.includes(idx);
 
             return (
               <g
-                key={idx}
+                key={`pad-${idx}`}
                 onClick={() => handleNodeClick(idx)}
                 style={{
                   cursor:
@@ -255,44 +253,74 @@ export const DeskSlideBoard: React.FC<DeskSlideBoardProps> = ({
                 <circle
                   cx={cx}
                   cy={cy}
-                  r={cell ? 23 : isSlideTarget || isPlaceTarget ? 14 : 10}
+                  r={isSlideTarget || isPlaceTarget ? 14 : 10}
                   fill={
-                    cell
-                      ? owner?.color || '#6366f1'
-                      : isSlideTarget
-                        ? 'rgba(34, 211, 238, 0.35)'
-                        : isPlaceTarget
-                          ? 'rgba(255, 255, 255, 0.25)'
-                          : '#1e293b'
+                    isSlideTarget
+                      ? 'rgba(34, 211, 238, 0.35)'
+                      : isPlaceTarget
+                        ? 'rgba(255, 255, 255, 0.25)'
+                        : '#1e293b'
                   }
-                  stroke={
-                    isWinningNode
-                      ? '#facc15'
-                      : cell
-                        ? '#ffffff'
-                        : isSlideTarget
-                          ? '#22d3ee'
-                          : '#94a3b8'
-                  }
-                  strokeWidth={cell ? 3 : 2}
+                  stroke={isSlideTarget ? '#22d3ee' : '#94a3b8'}
+                  strokeWidth={2}
                   style={{ transition: 'all 0.2s ease' }}
                 />
-
-                {/* School Item Emoji */}
-                {cell && owner && (
-                  <text
-                    x={cx}
-                    y={cy + 7}
-                    textAnchor="middle"
-                    fontSize="22"
-                    className="pointer-events-none"
-                  >
-                    {owner.items[cell.itemIndex]}
-                  </text>
-                )}
               </g>
             );
           })}
+
+          {/* Smooth Gliding Pieces keyed by stable (seat, itemIndex) */}
+          {state.board
+            .map((cell, idx) => (cell ? { cell, idx } : null))
+            .filter((item): item is { cell: { seat: 0 | 1; itemIndex: number }; idx: number } =>
+              Boolean(item)
+            )
+            .sort((a, b) =>
+              a.cell.seat === b.cell.seat
+                ? a.cell.itemIndex - b.cell.itemIndex
+                : a.cell.seat - b.cell.seat
+            )
+            .map(({ cell, idx }) => {
+              const [cx, cy] = NODE_COORDS[idx];
+              const owner = state.players[cell.seat];
+              const isSelected = selectedNode === idx;
+              const isWinningNode = state.winningLine?.includes(idx);
+              const isOwnPiece =
+                isMyTurn && state.phase === 'sliding' && cell.seat === state.mySeat;
+
+              return (
+                <g
+                  key={`piece-${cell.seat}-${cell.itemIndex}`}
+                  onClick={() => handleNodeClick(idx)}
+                  style={{
+                    transform: `translate(${cx}px, ${cy}px)`,
+                    transition: 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                    cursor: isOwnPiece ? 'pointer' : 'default',
+                  }}
+                >
+                  <circle cx={0} cy={0} r={32} fill="transparent" />
+                  <circle
+                    cx={0}
+                    cy={0}
+                    r={isSelected ? 25 : 23}
+                    fill={owner?.color || '#6366f1'}
+                    stroke={isWinningNode ? '#facc15' : isSelected ? '#fde047' : '#ffffff'}
+                    strokeWidth={isWinningNode || isSelected ? 4 : 3}
+                  />
+                  {owner && (
+                    <text
+                      x={0}
+                      y={7}
+                      textAnchor="middle"
+                      fontSize="22"
+                      className="pointer-events-none"
+                    >
+                      {owner.items[cell.itemIndex]}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
         </svg>
       </div>
 

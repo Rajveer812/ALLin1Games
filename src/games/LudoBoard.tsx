@@ -191,6 +191,13 @@ interface LudoBoardProps {
 
 export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAction }) => {
   const [turnSecLeft, setTurnSecLeft] = useState<number | null>(null);
+  const [captureShake, setCaptureShake] = useState(false);
+  const [hopOverride, setHopOverride] = useState<{
+    userId: number;
+    tokenIndex: number;
+    progress: number;
+  } | null>(null);
+
   const prevRollSeqRef = useRef<number>(state.lastRoll?.seq || 0);
   const prevMoveSeqRef = useRef<number>(state.lastMove?.seq || 0);
   const prevPhaseRef = useRef<string>(state.phase);
@@ -203,13 +210,43 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
     prevRollSeqRef.current = seq;
   }, [state.lastRoll?.seq]);
 
+  // Step-by-step square hop animation + capture shake when a token moves
   useEffect(() => {
-    const mSeq = state.lastMove?.seq || 0;
-    if (mSeq > prevMoveSeqRef.current) {
-      sound.playMove();
+    const move = state.lastMove;
+    const mSeq = move?.seq || 0;
+    if (mSeq <= prevMoveSeqRef.current) {
+      prevMoveSeqRef.current = mSeq;
+      return;
     }
     prevMoveSeqRef.current = mSeq;
-  }, [state.lastMove?.seq]);
+    sound.playMove();
+
+    if (move?.captured) {
+      sound.playKnockOff();
+      setCaptureShake(true);
+      setTimeout(() => setCaptureShake(false), 380);
+    }
+
+    if (move && move.from >= 0 && move.to > move.from && move.to - move.from <= 6) {
+      const timers: Array<ReturnType<typeof setTimeout>> = [];
+      for (let stepProg = move.from + 1; stepProg < move.to; stepProg++) {
+        const delay = (stepProg - move.from - 1) * 75;
+        timers.push(
+          setTimeout(() => {
+            setHopOverride({
+              userId: move.userId,
+              tokenIndex: move.tokenIndex,
+              progress: stepProg,
+            });
+          }, delay)
+        );
+      }
+      const totalDelay = (move.to - move.from - 1) * 75;
+      timers.push(setTimeout(() => setHopOverride(null), totalDelay));
+      return () => timers.forEach(clearTimeout);
+    }
+    setHopOverride(null);
+  }, [state.lastMove]);
 
   useEffect(() => {
     if (state.phase === 'finished' && prevPhaseRef.current !== 'finished') {
@@ -352,14 +389,20 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
   >();
   for (const player of state.players) {
     player.tokens.forEach((prog, tokenIndex) => {
-      const [r, c] = getTokenBoardPos(player.color, tokenIndex, prog);
+      const effectiveProg =
+        hopOverride &&
+        hopOverride.userId === player.userId &&
+        hopOverride.tokenIndex === tokenIndex
+          ? hopOverride.progress
+          : prog;
+      const [r, c] = getTokenBoardPos(player.color, tokenIndex, effectiveProg);
       const key = `${r.toFixed(2)},${c.toFixed(2)}`;
       if (!coordGroups.has(key)) coordGroups.set(key, []);
       coordGroups.get(key)!.push({
         userId: player.userId,
         color: player.color,
         tokenIndex,
-        progress: prog,
+        progress: effectiveProg,
       });
     });
   }
@@ -463,7 +506,11 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
         </div>
 
         {/* 15x15 SVG Ludo Board — Classic Ludo King Wooden Frame & Viewport-fitted */}
-        <div className="w-full max-w-[min(100%,calc(100vh-205px),510px)] mx-auto bg-gradient-to-br from-amber-800 via-amber-900 to-amber-950 p-2 sm:p-2.5 rounded-3xl border-2 border-amber-500/40 shadow-2xl">
+        <div
+          className={`w-full max-w-[min(100%,calc(100vh-205px),510px)] mx-auto bg-gradient-to-br from-amber-800 via-amber-900 to-amber-950 p-2 sm:p-2.5 rounded-3xl border-2 border-amber-500/40 shadow-2xl ${
+            captureShake ? 'animate-board-shake' : ''
+          }`}
+        >
         <svg
           viewBox="0 0 1500 1500"
           className="w-full h-auto rounded-2xl overflow-hidden bg-white select-none ring-2 ring-amber-950/60"
@@ -597,7 +644,9 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({ state, currentUserId, onAc
               onClick={() => tok.isLegal && onAction('move_token', { tokenIndex: tok.tokenIndex })}
               style={{
                 transform: `translate(${tok.cx}px, ${tok.cy}px)`,
-                transition: 'transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                transition: hopOverride
+                  ? 'transform 0.08s linear'
+                  : 'transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1)',
                 cursor: tok.isLegal ? 'pointer' : 'default',
               }}
             >

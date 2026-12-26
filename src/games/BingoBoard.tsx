@@ -161,9 +161,9 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({
                       }}
                       className={`aspect-square rounded-xl font-extrabold text-base sm:text-lg flex items-center justify-center transition relative cursor-pointer border ${
                         isWinningCell
-                          ? 'bg-amber-400 text-slate-950 border-white ring-2 ring-amber-200 scale-105'
+                          ? 'bg-amber-400 text-slate-950 border-white ring-2 ring-amber-200 scale-105 animate-pulse'
                           : isDaubed
-                            ? 'bg-gradient-to-br from-violet-500 to-indigo-600 text-white border-violet-300 shadow-lg'
+                            ? 'bg-gradient-to-br from-violet-500 to-indigo-600 text-white border-violet-300 shadow-lg animate-stamp-pop'
                             : isCalled
                               ? 'bg-slate-800/90 text-emerald-300 border-emerald-400/50 hover:bg-slate-700'
                               : 'bg-slate-950/70 text-slate-200 border-white/10 hover:bg-slate-900'

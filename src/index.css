@@ -150,6 +150,36 @@
   }
 }
 
+@keyframes stampPop {
+  0% {
+    transform: scale(1.35);
+    opacity: 0.4;
+  }
+  60% {
+    transform: scale(0.92);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes boardShake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px) rotate(-0.5deg);
+  }
+  45% {
+    transform: translateX(5px) rotate(0.5deg);
+  }
+  70% {
+    transform: translateX(-3px);
+  }
+}
+
 .glass-panel {
   background: linear-gradient(180deg, rgba(15, 23, 42, 0.84) 0%, rgba(9, 13, 25, 0.9) 100%);
   backdrop-filter: blur(16px);
@@ -187,6 +217,24 @@
 
 .animate-gentle-float {
   animation: gentleFloat 3.4s ease-in-out infinite;
+}
+
+.animate-stamp-pop {
+  animation: stampPop 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.animate-board-shake {
+  animation: boardShake 0.36s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Custom sleek scrollbars */

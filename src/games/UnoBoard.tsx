@@ -43,8 +43,10 @@ interface UnoBoardProps {
 export const UnoBoard: React.FC<UnoBoardProps> = ({ state, currentUserId, onAction }) => {
   const [pendingWildCard, setPendingWildCard] = useState<UnoCard | null>(null);
   const [turnSecLeft, setTurnSecLeft] = useState<number | null>(null);
+  const [unoFlashName, setUnoFlashName] = useState<string | null>(null);
   const prevTopIdRef = useRef<string>(state.topCard?.id);
   const prevPhaseRef = useRef<string>(state.phase);
+  const prevUnoCountRef = useRef<number>(state.unoCalledUserIds.length);
 
   useEffect(() => {
     if (state.topCard?.id && state.topCard.id !== prevTopIdRef.current) {
@@ -52,6 +54,21 @@ export const UnoBoard: React.FC<UnoBoardProps> = ({ state, currentUserId, onActi
     }
     prevTopIdRef.current = state.topCard?.id;
   }, [state.topCard?.id]);
+
+  useEffect(() => {
+    if (state.unoCalledUserIds.length > prevUnoCountRef.current) {
+      const lastUid = state.unoCalledUserIds[state.unoCalledUserIds.length - 1];
+      const caller = state.players.find((p) => p.userId === lastUid);
+      if (caller) {
+        sound.playUnoShout();
+        setUnoFlashName(caller.displayName);
+        const t = setTimeout(() => setUnoFlashName(null), 2000);
+        prevUnoCountRef.current = state.unoCalledUserIds.length;
+        return () => clearTimeout(t);
+      }
+    }
+    prevUnoCountRef.current = state.unoCalledUserIds.length;
+  }, [state.unoCalledUserIds, state.players]);
 
   useEffect(() => {
     if (state.phase === 'finished' && prevPhaseRef.current !== 'finished') {
@@ -235,7 +252,14 @@ export const UnoBoard: React.FC<UnoBoardProps> = ({ state, currentUserId, onActi
       </div>
 
       {/* Center Table: Draw Pile + Discard Pile + Active Color */}
-      <div className="rounded-3xl bg-slate-900/65 border border-white/10 p-3 sm:p-4 flex flex-wrap items-center justify-center gap-6 sm:gap-8 min-h-[155px]">
+      <div className="relative rounded-3xl bg-slate-900/65 border border-white/10 p-3 sm:p-4 flex flex-wrap items-center justify-center gap-6 sm:gap-8 min-h-[155px]">
+        {unoFlashName && (
+          <div className="absolute top-2.5 inset-x-0 flex justify-center pointer-events-none z-10">
+            <span className="px-4 py-1 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 text-white font-black text-xs shadow-lg animate-pop-in">
+              🔥 {unoFlashName} SHOUTED UNO!
+            </span>
+          </div>
+        )}
         {/* Draw Pile */}
         <div className="flex flex-col items-center gap-1.5">
           <button
