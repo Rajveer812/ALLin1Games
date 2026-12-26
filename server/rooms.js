@@ -38,7 +38,7 @@ class RoomManager {
       if (!this.rooms.has(room.code) || !room.game || room.game.phase === 'finished') continue;
 
       // 2. Game-specific timers & Turn Clocks
-      if (room.gameType === 'scribbl') {
+      if (room.gameType === 'scribbl' || room.gameType === 'wordhunt') {
         const changed = room.game.tick();
         if (changed) {
           this.broadcastRoomState(room, false);

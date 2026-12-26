@@ -11,6 +11,7 @@ const { ScribblGame } = require('../server/games/scribbl');
 const { BingoGame } = require('../server/games/bingo');
 const { PenFightGame } = require('../server/games/penfight');
 const { DeskSlideGame } = require('../server/games/deskslide');
+const { WordHuntGame, solveGridWords } = require('../server/games/wordhunt');
 
 function testGameEnginesUnit() {
   const players = [
@@ -159,7 +160,26 @@ function testGameEnginesUnit() {
   // Node 2 -> 5 is empty and adjacent!
   assert.equal(dsGame.handleAction(1, 'slide', { from: 2, to: 5 }).ok, true);
 
-  console.log('✓ Unit tests passed for Ludo, UNO, Scribbl, Bingo, Pen Fight, and Desk Slide engines.');
+  // 7. Word Hunt (5x5 grid, 4/5-letter words, bonus letters) unit checks
+  const whLedger = new FairnessLedger('wordhunt', 'TEST7');
+  const whGame = new WordHuntGame(players, whLedger);
+  const whState = whGame.getStateForPlayer(1);
+  assert.equal(whState.grid.length, 25);
+  assert.ok(whState.totalPossibleWords >= 10);
+  const solvedMap = solveGridWords(whState.grid);
+  const firstEntry = solvedMap.entries().next().value;
+  assert.ok(firstEntry);
+  const [sampleWord, samplePath] = firstEntry;
+  assert.ok(sampleWord.length === 4 || sampleWord.length === 5);
+  const whSubmit = whGame.handleAction(1, 'submit_word', { tileIndices: samplePath });
+  assert.equal(whSubmit.ok, true);
+  assert.ok(whSubmit.points >= 100);
+  // Duplicate word by same player rejected
+  assert.equal(whGame.handleAction(1, 'submit_word', { word: sampleWord }).ok, false);
+  // 3-letter word rejected
+  assert.equal(whGame.handleAction(2, 'submit_word', { word: 'CAT' }).ok, false);
+
+  console.log('✓ Unit tests passed for Ludo, UNO, Scribbl, Bingo, Pen Fight, Desk Slide, and Word Hunt engines.');
 }
 
 async function testIntegrationServer() {
@@ -311,7 +331,7 @@ async function testIntegrationServer() {
     // Check Health, Games Catalog (6 games), Search, Profile Update, Recent Matches & Static SPA
     const healthRes = await get('/api/health');
     assert.equal(healthRes.status, 200);
-    assert.equal(healthRes.data.games.length, 6);
+    assert.equal(healthRes.data.games.length, 7);
 
     const iceRes = await get('/api/ice-servers', r1.data.token);
     assert.equal(iceRes.status, 200);
@@ -326,7 +346,7 @@ async function testIntegrationServer() {
 
     const gamesRes = await get('/api/games');
     assert.equal(gamesRes.status, 200);
-    assert.equal(gamesRes.data.games.length, 6);
+    assert.equal(gamesRes.data.games.length, 7);
 
     const searchRes = await get('/api/users/search?q=nova', r1.data.token);
     assert.equal(searchRes.status, 200);
@@ -379,8 +399,8 @@ async function testIntegrationServer() {
     assert.equal(logoutResp.status, 200);
     assert.ok((logoutResp.headers.get('set-cookie') || '').includes('Max-Age=0'));
 
-    // Test switching & starting remaining games (Ludo, Scribbl, Bingo, Pen Fight, Desk Slide) over live Socket.IO
-    for (const gType of ['ludo', 'scribbl', 'bingo', 'penfight', 'deskslide']) {
+    // Test switching & starting remaining games (Ludo, Scribbl, Bingo, Pen Fight, Desk Slide, Word Hunt) over live Socket.IO
+    for (const gType of ['ludo', 'scribbl', 'bingo', 'penfight', 'deskslide', 'wordhunt']) {
       const retRes = await new Promise((res) => s1.emit('return_to_lobby', {}, res));
       assert.equal(retRes.ok, true);
       const chRes = await new Promise((res) => s1.emit('change_game', { gameType: gType }, res));

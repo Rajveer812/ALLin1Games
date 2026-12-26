@@ -51,6 +51,9 @@ const PenFightBoard = lazy(() =>
 const DeskSlideBoard = lazy(() =>
   import('../games/DeskSlideBoard').then((m) => ({ default: m.DeskSlideBoard }))
 );
+const WordHuntBoard = lazy(() =>
+  import('../games/WordHuntBoard').then((m) => ({ default: m.WordHuntBoard }))
+);
 
 const GAME_IMAGES: Record<GameType, string> = {
   ludo: '/games/ludo.webp',
@@ -59,6 +62,7 @@ const GAME_IMAGES: Record<GameType, string> = {
   bingo: '/games/bingo.webp',
   penfight: '/games/penfight.webp',
   deskslide: '/games/deskslide.webp',
+  wordhunt: '/games/wordhunt.webp',
 };
 
 const CUSTOM_PACK_PRESETS = [
@@ -574,6 +578,9 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
     }
     if (room.game.gameType === 'deskslide') {
       return <DeskSlideBoard state={room.game} currentUserId={currentUser.id} onAction={onGameAction} />;
+    }
+    if (room.game.gameType === 'wordhunt') {
+      return <WordHuntBoard state={room.game} currentUserId={currentUser.id} onAction={onGameAction} />;
     }
     return (
       <BingoBoard

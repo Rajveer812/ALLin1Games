@@ -1,4 +1,11 @@
-export type GameType = 'ludo' | 'scribbl' | 'uno' | 'bingo' | 'penfight' | 'deskslide';
+export type GameType =
+  | 'ludo'
+  | 'scribbl'
+  | 'uno'
+  | 'bingo'
+  | 'penfight'
+  | 'deskslide'
+  | 'wordhunt';
 
 export interface User {
   id: number;
@@ -362,13 +369,43 @@ export interface DeskSlideState {
   fairness: FairnessSummary;
 }
 
+export interface WordHuntState {
+  gameType: 'wordhunt';
+  phase: 'playing' | 'finished';
+  grid: string[];
+  bonusTiles: Record<number, number>;
+  bonusLetter: string;
+  endsAt: number;
+  totalPossibleWords: number;
+  missedWords: string[];
+  lastEvent: string;
+  winnerId: number | null;
+  myFoundWords: Array<{
+    word: string;
+    points: number;
+    hasBonus: boolean;
+    isFirst: boolean;
+  }>;
+  players: Array<{
+    userId: number;
+    username: string;
+    displayName: string;
+    avatarEmoji: string;
+    avatarColor: string;
+    score: number;
+    wordCount: number;
+  }>;
+  fairness: FairnessSummary;
+}
+
 export type AnyGameState =
   | LudoState
   | ScribblState
   | UnoState
   | BingoState
   | PenFightState
-  | DeskSlideState;
+  | DeskSlideState
+  | WordHuntState;
 
 export interface RoomState {
   code: string;

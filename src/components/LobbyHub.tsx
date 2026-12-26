@@ -19,6 +19,7 @@ const GAME_IMAGES: Record<GameType, string> = {
   bingo: '/games/bingo.webp',
   penfight: '/games/penfight.webp',
   deskslide: '/games/deskslide.webp',
+  wordhunt: '/games/wordhunt.webp',
 };
 
 const GAME_TAGS: Record<GameType, string> = {
@@ -28,6 +29,7 @@ const GAME_TAGS: Record<GameType, string> = {
   bingo: '75-Ball Live',
   penfight: 'Desk Physics',
   deskslide: '3-Piece Strategy',
+  wordhunt: 'Word Grid',
 };
 
 const GAME_ACCENTS: Record<GameType, string> = {
@@ -37,6 +39,7 @@ const GAME_ACCENTS: Record<GameType, string> = {
   bingo: 'border-violet-400/25 hover:border-violet-400/60',
   penfight: 'border-emerald-400/25 hover:border-emerald-400/60',
   deskslide: 'border-pink-400/25 hover:border-pink-400/60',
+  wordhunt: 'border-teal-400/25 hover:border-teal-400/60',
 };
 
 interface LobbyHubProps {

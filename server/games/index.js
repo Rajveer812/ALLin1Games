@@ -4,6 +4,7 @@ const { UnoGame } = require('./uno');
 const { BingoGame } = require('./bingo');
 const { PenFightGame } = require('./penfight');
 const { DeskSlideGame } = require('./deskslide');
+const { WordHuntGame } = require('./wordhunt');
 
 const GAME_REGISTRY = {
   ludo: {
@@ -59,6 +60,15 @@ const GAME_REGISTRY = {
     maxPlayers: 2,
     accent: '#ec4899',
     Engine: DeskSlideGame,
+  },
+  wordhunt: {
+    id: 'wordhunt',
+    name: 'Word Hunt',
+    tagline: 'Find 4 & 5-letter words on a 5×5 grid with bonus letters!',
+    minPlayers: 2,
+    maxPlayers: 8,
+    accent: '#14b8a6',
+    Engine: WordHuntGame,
   },
 };
 

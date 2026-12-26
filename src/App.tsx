@@ -456,7 +456,7 @@ export function App() {
                 </span>
               </div>
               <div className="text-[10px] text-slate-400 hidden sm:block">
-                Ludo • Scribbl • UNO • Bingo • Pen Fight • Desk Slide
+                Ludo • Scribbl • UNO • Bingo • Pen Fight • Desk Slide • Word Hunt
               </div>
             </div>
           </div>
