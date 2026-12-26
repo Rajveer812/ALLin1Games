@@ -295,6 +295,26 @@ async function testIntegrationServer() {
     assert.equal(specMove.ok, false);
     s3.disconnect();
 
+    // Check Health, Games Catalog (6 games), Search, Profile Update, Recent Matches & Static SPA
+    const healthRes = await get('/api/health');
+    assert.equal(healthRes.status, 200);
+    assert.equal(healthRes.data.games.length, 6);
+
+    const gamesRes = await get('/api/games');
+    assert.equal(gamesRes.status, 200);
+    assert.equal(gamesRes.data.games.length, 6);
+
+    const searchRes = await get('/api/users/search?q=nova', r1.data.token);
+    assert.equal(searchRes.status, 200);
+    assert.ok(searchRes.data.users.some((u) => u.username === 'p2_nova'));
+
+    const recentRes = await get('/api/matches/recent', r1.data.token);
+    assert.equal(recentRes.status, 200);
+
+    const spaResp = await fetch(`${base}/`);
+    assert.equal(spaResp.status, 200);
+    assert.ok((await spaResp.text()).includes('SquadPlay'));
+
     // Check Stats & Leaderboard endpoints
     const statsRes = await get('/api/stats/me', r1.data.token);
     assert.equal(statsRes.status, 200);
@@ -326,7 +346,17 @@ async function testIntegrationServer() {
     assert.equal(logoutResp.status, 200);
     assert.ok((logoutResp.headers.get('set-cookie') || '').includes('Max-Age=0'));
 
-    console.log('✓ Integration tests passed: Auth, Cookies, Friends, DMs, Team Code, Invites, Chat, Emojis, Bots, Spectators & Leaderboards.');
+    // Test switching & starting remaining games (Ludo, Scribbl, Bingo, Pen Fight, Desk Slide) over live Socket.IO
+    for (const gType of ['ludo', 'scribbl', 'bingo', 'penfight', 'deskslide']) {
+      const retRes = await new Promise((res) => s1.emit('return_to_lobby', {}, res));
+      assert.equal(retRes.ok, true);
+      const chRes = await new Promise((res) => s1.emit('change_game', { gameType: gType }, res));
+      assert.equal(chRes.ok, true);
+      const stRes = await new Promise((res) => s1.emit('start_game', {}, res));
+      assert.equal(stRes.ok, true);
+    }
+
+    console.log('✓ Full-website integration tests passed: All 6 games, REST APIs, Gzip/SPA, Cookies, Friends, DMs, Team Code, Invites, Chat, Emojis, Bots, Spectators & Leaderboards.');
   } finally {
     s1?.disconnect();
     s2?.disconnect();

@@ -71,6 +71,10 @@ db.exec(`
     PRIMARY KEY (user_id, game_type),
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+
+  CREATE INDEX IF NOT EXISTS idx_friend_req ON friendships(requester_id, status);
+  CREATE INDEX IF NOT EXISTS idx_friend_addr ON friendships(addressee_id, status);
+  CREATE INDEX IF NOT EXISTS idx_stats_lb ON player_stats(game_type, elo DESC, wins DESC);
 `);
 
 function sanitizeUser(row) {

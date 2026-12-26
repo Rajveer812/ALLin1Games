@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import {
   Copy,
   Link2,
@@ -27,15 +27,30 @@ import {
   User,
 } from '../types';
 import { RoomChatPanel } from './RoomChatPanel';
-import { FairnessModal } from './FairnessModal';
 import { VoiceChatBar } from './VoiceChatBar';
 import { VictoryConfetti } from './VictoryConfetti';
-import { LudoBoard } from '../games/LudoBoard';
-import { ScribblBoard } from '../games/ScribblBoard';
-import { UnoBoard } from '../games/UnoBoard';
-import { BingoBoard } from '../games/BingoBoard';
-import { PenFightBoard } from '../games/PenFightBoard';
-import { DeskSlideBoard } from '../games/DeskSlideBoard';
+
+const FairnessModal = lazy(() =>
+  import('./FairnessModal').then((m) => ({ default: m.FairnessModal }))
+);
+const LudoBoard = lazy(() =>
+  import('../games/LudoBoard').then((m) => ({ default: m.LudoBoard }))
+);
+const ScribblBoard = lazy(() =>
+  import('../games/ScribblBoard').then((m) => ({ default: m.ScribblBoard }))
+);
+const UnoBoard = lazy(() =>
+  import('../games/UnoBoard').then((m) => ({ default: m.UnoBoard }))
+);
+const BingoBoard = lazy(() =>
+  import('../games/BingoBoard').then((m) => ({ default: m.BingoBoard }))
+);
+const PenFightBoard = lazy(() =>
+  import('../games/PenFightBoard').then((m) => ({ default: m.PenFightBoard }))
+);
+const DeskSlideBoard = lazy(() =>
+  import('../games/DeskSlideBoard').then((m) => ({ default: m.DeskSlideBoard }))
+);
 
 const CUSTOM_PACK_PRESETS = [
   { label: 'Tech & Coding', words: 'algorithm, firewall, database, typescript, docker, kubernetes, neural network, keyboard, cloud, debugging' },
@@ -700,7 +715,15 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
       {/* Arena Main Layout */}
       <div className="grid lg:grid-cols-[1fr_290px] xl:grid-cols-[1fr_320px] gap-3 items-start">
         <div className={`relative min-w-0 ${mobileTab === 'chat' ? 'hidden lg:block' : 'block'}`}>
-          {renderGameStage()}
+          <Suspense
+            fallback={
+              <div className="min-h-[340px] flex items-center justify-center text-slate-400 text-sm">
+                Loading game board...
+              </div>
+            }
+          >
+            {renderGameStage()}
+          </Suspense>
 
           {/* Floating Emoji Reactions Overlay */}
           <div className="pointer-events-none fixed inset-x-0 bottom-20 z-40 overflow-hidden h-52">
@@ -732,11 +755,13 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
         </div>
       </div>
 
-      <FairnessModal
-        open={fairnessOpen}
-        onClose={() => setFairnessOpen(false)}
-        fairness={room.game ? room.game.fairness : null}
-      />
+      <Suspense fallback={null}>
+        <FairnessModal
+          open={fairnessOpen}
+          onClose={() => setFairnessOpen(false)}
+          fairness={room.game ? room.game.fairness : null}
+        />
+      </Suspense>
 
       <VictoryConfetti active={room.game?.phase === 'finished'} />
     </div>

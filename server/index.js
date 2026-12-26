@@ -1,6 +1,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
+const zlib = require('node:zlib');
 const express = require('express');
 const { Server } = require('socket.io');
 const { stmts, sanitizeUser, computeBadges } = require('./db');
@@ -19,13 +20,36 @@ const { GAME_REGISTRY } = require('./games');
 const { RoomManager } = require('./rooms');
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '256kb' }));
+
+// Lightweight gzip compression for JSON API responses
+app.use((req, res, next) => {
+  const accept = req.headers['accept-encoding'] || '';
+  if (!accept.includes('gzip') || !req.path.startsWith('/api/')) return next();
+  const origJson = res.json.bind(res);
+  res.json = (body) => {
+    const raw = Buffer.from(JSON.stringify(body));
+    if (raw.length < 512) return origJson(body);
+    zlib.gzip(raw, (err, compressed) => {
+      if (err) return origJson(body);
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      return res.send(compressed);
+    });
+    return res;
+  };
+  return next();
+});
 
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
     origin: '*',
     methods: ['GET', 'POST'],
+  },
+  perMessageDeflate: {
+    threshold: 1024,
   },
 });
 
@@ -597,11 +621,20 @@ io.on('connection', (socket) => {
   });
 });
 
-// Serve built frontend in production
+// Serve built frontend in production with immutable caching on hashed assets
 const distDir = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
+  app.use(
+    '/assets',
+    express.static(path.join(distDir, 'assets'), {
+      maxAge: '30d',
+      immutable: true,
+      etag: true,
+    })
+  );
+  app.use(express.static(distDir, { maxAge: 0, etag: true }));
   app.get('/{*splat}', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(distDir, 'index.html'));
   });
 }

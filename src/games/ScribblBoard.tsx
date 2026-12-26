@@ -182,7 +182,9 @@ export const ScribblBoard: React.FC<ScribblBoardProps> = ({
   // Listen to live draw events
   useEffect(() => {
     if (!socket) return;
-    const onDrawEvent = (ev: ScribblDrawEvent) => {
+    const onDrawEvent = (ev: ScribblDrawEvent & { senderId?: number }) => {
+      // Drawer already applied their own stroke/fill locally at 0ms latency
+      if (ev.senderId === currentUserId) return;
       if (ev.type === 'clear') {
         localHistoryRef.current = [];
         replayHistory([]);
@@ -203,7 +205,7 @@ export const ScribblBoard: React.FC<ScribblBoardProps> = ({
     return () => {
       socket.off('scribbl_draw_event', onDrawEvent);
     };
-  }, [socket, applyDrawEvent, replayHistory]);
+  }, [socket, currentUserId, applyDrawEvent, replayHistory]);
 
   const getCanvasCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current!;
@@ -215,6 +217,22 @@ export const ScribblBoard: React.FC<ScribblBoardProps> = ({
   };
 
   const emitDrawEvent = (ev: ScribblDrawEvent) => {
+    // Apply immediately on drawer's local canvas for 0ms latency
+    if (ev.type === 'clear') {
+      localHistoryRef.current = [];
+      replayHistory([]);
+    } else if (ev.type === 'undo') {
+      if (localHistoryRef.current.length > 0) {
+        const lastId = localHistoryRef.current[localHistoryRef.current.length - 1].strokeId;
+        localHistoryRef.current = lastId
+          ? localHistoryRef.current.filter((item) => item.strokeId !== lastId)
+          : localHistoryRef.current.slice(0, -1);
+        replayHistory(localHistoryRef.current);
+      }
+    } else {
+      localHistoryRef.current.push(ev);
+      applyDrawEvent(ev);
+    }
     onAction('draw_event', { event: ev });
   };
 
@@ -248,6 +266,8 @@ export const ScribblBoard: React.FC<ScribblBoardProps> = ({
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDrawingRef.current || !isDrawer || state.phase !== 'drawing' || !lastPointRef.current) return;
     const pt = getCanvasCoords(e);
+    // Filter sub-2px micro-jitter to cut network events cleanly
+    if (Math.hypot(pt.x - lastPointRef.current.x, pt.y - lastPointRef.current.y) < 2) return;
     const drawColor = tool === 'eraser' ? '#ffffff' : color;
     emitDrawEvent({
       type: 'stroke',

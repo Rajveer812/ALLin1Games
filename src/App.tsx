@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import {
   Gamepad2,
   Users,
@@ -31,10 +31,21 @@ import {
   User,
 } from './types';
 import { AuthScreen } from './components/AuthScreen';
-import { LobbyHub } from './components/LobbyHub';
-import { RoomArena } from './components/RoomArena';
-import { SocialDrawer } from './components/SocialDrawer';
-import { ProfileLeaderboardModal } from './components/ProfileLeaderboardModal';
+
+const LobbyHub = lazy(() =>
+  import('./components/LobbyHub').then((m) => ({ default: m.LobbyHub }))
+);
+const RoomArena = lazy(() =>
+  import('./components/RoomArena').then((m) => ({ default: m.RoomArena }))
+);
+const SocialDrawer = lazy(() =>
+  import('./components/SocialDrawer').then((m) => ({ default: m.SocialDrawer }))
+);
+const ProfileLeaderboardModal = lazy(() =>
+  import('./components/ProfileLeaderboardModal').then((m) => ({
+    default: m.ProfileLeaderboardModal,
+  }))
+);
 
 interface ToastItem {
   id: string;
@@ -124,7 +135,14 @@ export function App() {
     });
 
     s.on('room_state', (nextRoom: RoomState | null) => {
-      setRoom(nextRoom);
+      if (!nextRoom) {
+        setRoom(null);
+        return;
+      }
+      setRoom((prev) => ({
+        ...nextRoom,
+        chat: nextRoom.chat ?? prev?.chat ?? [],
+      }));
     });
 
     s.on('public_rooms', (list: PublicRoomSummary[]) => {
@@ -441,70 +459,80 @@ export function App() {
 
       {/* Main Content */}
       <main className="flex-1">
-        {room ? (
-          <RoomArena
-            room={room}
-            currentUser={user}
-            games={games}
-            friends={friends}
-            socket={socket}
-            reactions={reactions}
-            onLeaveRoom={handleLeaveRoom}
-            onStartGame={handleStartGame}
-            onReturnToLobby={handleReturnToLobby}
-            onChangeGame={handleChangeGame}
-            onUpdateOptions={handleUpdateOptions}
-            onAddBot={handleAddBot}
-            onKickMember={handleKickMember}
-            onSpectateToPlayer={handleSpectateToPlayer}
-            onInviteFriend={handleInviteFriend}
-            onGameAction={handleGameAction}
-            onSendChat={(text) => socket?.emit('room_chat', { text })}
-            onSendReaction={(emoji) => socket?.emit('room_reaction', { emoji })}
-            onToast={pushToast}
-          />
-        ) : (
-          <LobbyHub
-            currentUser={user}
-            games={games}
-            publicRooms={publicRooms}
-            onCreateRoom={handleCreateRoom}
-            onJoinRoom={handleJoinRoom}
-            onOpenFriends={() => {
-              setSocialTab('friends');
-              setSocialOpen(true);
-            }}
-            onOpenLeaderboards={() => {
-              setProfileTab('leaderboard');
-              setProfileOpen(true);
-            }}
-          />
-        )}
+        <Suspense
+          fallback={
+            <div className="min-h-[60vh] flex items-center justify-center text-slate-400 text-sm">
+              Loading arena...
+            </div>
+          }
+        >
+          {room ? (
+            <RoomArena
+              room={room}
+              currentUser={user}
+              games={games}
+              friends={friends}
+              socket={socket}
+              reactions={reactions}
+              onLeaveRoom={handleLeaveRoom}
+              onStartGame={handleStartGame}
+              onReturnToLobby={handleReturnToLobby}
+              onChangeGame={handleChangeGame}
+              onUpdateOptions={handleUpdateOptions}
+              onAddBot={handleAddBot}
+              onKickMember={handleKickMember}
+              onSpectateToPlayer={handleSpectateToPlayer}
+              onInviteFriend={handleInviteFriend}
+              onGameAction={handleGameAction}
+              onSendChat={(text) => socket?.emit('room_chat', { text })}
+              onSendReaction={(emoji) => socket?.emit('room_reaction', { emoji })}
+              onToast={pushToast}
+            />
+          ) : (
+            <LobbyHub
+              currentUser={user}
+              games={games}
+              publicRooms={publicRooms}
+              onCreateRoom={handleCreateRoom}
+              onJoinRoom={handleJoinRoom}
+              onOpenFriends={() => {
+                setSocialTab('friends');
+                setSocialOpen(true);
+              }}
+              onOpenLeaderboards={() => {
+                setProfileTab('leaderboard');
+                setProfileOpen(true);
+              }}
+            />
+          )}
+        </Suspense>
       </main>
 
-      {/* Profile, Stats & Leaderboards Modal */}
-      <ProfileLeaderboardModal
-        open={profileOpen}
-        initialTab={profileTab}
-        onClose={() => setProfileOpen(false)}
-        currentUser={user}
-        onUserUpdated={setUser}
-        onToast={pushToast}
-      />
+      <Suspense fallback={null}>
+        {/* Profile, Stats & Leaderboards Modal */}
+        <ProfileLeaderboardModal
+          open={profileOpen}
+          initialTab={profileTab}
+          onClose={() => setProfileOpen(false)}
+          currentUser={user}
+          onUserUpdated={setUser}
+          onToast={pushToast}
+        />
 
-      {/* Social Drawer (Friends + Personal Messages) */}
-      <SocialDrawer
-        open={socialOpen}
-        initialTab={socialTab}
-        onClose={() => setSocialOpen(false)}
-        currentUser={user}
-        friends={friends}
-        socket={socket}
-        activeRoomCode={room?.code || null}
-        selectedFriendId={selectedDMFriendId}
-        onSelectFriendId={setSelectedDMFriendId}
-        onToast={pushToast}
-      />
+        {/* Social Drawer (Friends + Personal Messages) */}
+        <SocialDrawer
+          open={socialOpen}
+          initialTab={socialTab}
+          onClose={() => setSocialOpen(false)}
+          currentUser={user}
+          friends={friends}
+          socket={socket}
+          activeRoomCode={room?.code || null}
+          selectedFriendId={selectedDMFriendId}
+          onSelectFriendId={setSelectedDMFriendId}
+          onToast={pushToast}
+        />
+      </Suspense>
 
       {/* Live Room Invite Cards */}
       {invites.length > 0 && (

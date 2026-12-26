@@ -22,6 +22,7 @@ class RoomManager {
   }
 
   tickRooms() {
+    if (this.rooms.size === 0) return;
     const now = Date.now();
     for (const room of Array.from(this.rooms.values())) {
       // 1. Reconnection grace timer expiry for disconnected members
@@ -448,7 +449,10 @@ class RoomManager {
     if (!result.ok) return result;
 
     if (result.broadcastDrawEvent) {
-      this.io.to(`room:${room.code}`).emit('scribbl_draw_event', result.broadcastDrawEvent);
+      this.io.to(`room:${room.code}`).emit('scribbl_draw_event', {
+        ...result.broadcastDrawEvent,
+        senderId: userId,
+      });
       return result;
     }
 
@@ -660,9 +664,9 @@ class RoomManager {
     }
   }
 
-  getSerializedRoomForUser(room, userId, includeCanvas = true) {
+  getSerializedRoomForUser(room, userId, includeFull = true) {
     const graceMs = (Number(room.options?.reconnectGraceSec) || 60) * 1000;
-    return {
+    const payload = {
       code: room.code,
       name: room.name,
       gameType: room.gameType,
@@ -678,17 +682,20 @@ class RoomManager {
         userId: uid,
         muted: info.muted,
       })),
-      chat: room.chat,
-      game: room.game ? room.game.getStateForPlayer(userId, includeCanvas) : null,
+      game: room.game ? room.game.getStateForPlayer(userId, includeFull) : null,
     };
+    if (includeFull) {
+      payload.chat = room.chat;
+    }
+    return payload;
   }
 
-  broadcastRoomState(room, includeCanvas = true) {
+  broadcastRoomState(room, includeFull = true) {
     const recipients = [...room.members.filter((m) => !m.isBot), ...room.spectators];
     for (const person of recipients) {
       const sockets = this.userSockets.get(person.userId);
       if (!sockets) continue;
-      const payload = this.getSerializedRoomForUser(room, person.userId, includeCanvas);
+      const payload = this.getSerializedRoomForUser(room, person.userId, includeFull);
       for (const sid of sockets) {
         this.io.to(sid).emit('room_state', payload);
       }
