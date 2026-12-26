@@ -10,6 +10,7 @@ import {
   Trophy,
   Volume2,
   VolumeX,
+  Download,
 } from 'lucide-react';
 import { Socket } from 'socket.io-client';
 import {
@@ -47,6 +48,11 @@ const ProfileLeaderboardModal = lazy(() =>
   }))
 );
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
 interface ToastItem {
   id: string;
   message: string;
@@ -75,6 +81,36 @@ export function App() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileTab, setProfileTab] = useState<'profile' | 'leaderboard'>('profile');
   const [sfxMuted, setSfxMuted] = useState(() => sound.isMuted());
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [mutedFriendIds, setMutedFriendIds] = useState<number[]>(() => {
+    try {
+      const raw = localStorage.getItem('squadplay_muted_friends');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const mutedFriendsRef = useRef<number[]>(mutedFriendIds);
+  useEffect(() => {
+    mutedFriendsRef.current = mutedFriendIds;
+    localStorage.setItem('squadplay_muted_friends', JSON.stringify(mutedFriendIds));
+  }, [mutedFriendIds]);
+
+  const toggleMuteFriend = useCallback((friendId: number) => {
+    setMutedFriendIds((prev) =>
+      prev.includes(friendId) ? prev.filter((id) => id !== friendId) : [...prev, friendId]
+    );
+  }, []);
+
+  useEffect(() => {
+    const onInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', onInstallPrompt);
+    return () => window.removeEventListener('beforeinstallprompt', onInstallPrompt);
+  }, []);
 
   const pendingJoinRef = useRef<string | null>(
     new URLSearchParams(window.location.search).get('join')?.toUpperCase() || null
@@ -204,7 +240,7 @@ export function App() {
     });
 
     s.on('new_dm', ({ message, fromUser }: { message: DirectMessage; fromUser: User }) => {
-      if (message.sender_id !== user.id) {
+      if (message.sender_id !== user.id && !mutedFriendsRef.current.includes(fromUser.id)) {
         sound.playPing();
         notifyBackgroundTab(`Message from ${fromUser.displayName}`, message.content);
         pushToast(
@@ -389,6 +425,22 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
+            {installPrompt && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await installPrompt.prompt();
+                  await installPrompt.userChoice;
+                  setInstallPrompt(null);
+                }}
+                className="px-2.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-xs font-bold flex items-center gap-1.5 shadow cursor-pointer"
+                title="Install SquadPlay App"
+                aria-label="Install SquadPlay App"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Install</span>
+              </button>
+            )}
             {typeof Notification !== 'undefined' && Notification.permission === 'default' && (
               <button
                 type="button"
@@ -567,6 +619,8 @@ export function App() {
           activeRoomCode={room?.code || null}
           selectedFriendId={selectedDMFriendId}
           onSelectFriendId={setSelectedDMFriendId}
+          mutedFriendIds={mutedFriendIds}
+          onToggleMuteFriend={toggleMuteFriend}
           onToast={pushToast}
         />
       </Suspense>

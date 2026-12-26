@@ -26,6 +26,7 @@ export interface DirectMessage {
   content: string;
   created_at: number;
   read_at: number | null;
+  reactions?: Array<{ user_id: number; emoji: string }>;
 }
 
 export interface GameMeta {

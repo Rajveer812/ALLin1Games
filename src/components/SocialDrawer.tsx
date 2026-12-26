@@ -10,11 +10,15 @@ import {
   Search,
   Sparkles,
   ArrowLeft,
+  Bell,
+  BellOff,
 } from 'lucide-react';
 import { Socket } from 'socket.io-client';
 import { apiFetch } from '../lib/api';
 import { DirectMessage, FriendItem, User } from '../types';
 import { EmojiPickerButton } from './EmojiPickerButton';
+
+const DM_QUICK_REACTIONS = ['❤️', '😂', '🔥', '👍', '😮'];
 
 interface SocialDrawerProps {
   open: boolean;
@@ -26,6 +30,8 @@ interface SocialDrawerProps {
   activeRoomCode: string | null;
   selectedFriendId: number | null;
   onSelectFriendId: (id: number | null) => void;
+  mutedFriendIds: number[];
+  onToggleMuteFriend: (friendId: number) => void;
   onToast: (msg: string, tone?: 'info' | 'success' | 'error') => void;
 }
 
@@ -39,6 +45,8 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
   activeRoomCode,
   selectedFriendId,
   onSelectFriendId,
+  mutedFriendIds,
+  onToggleMuteFriend,
   onToast,
 }) => {
   const [tab, setTab] = useState<'friends' | 'messages'>(initialTab);
@@ -131,11 +139,24 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
         setFriendTyping(typing);
       }
     };
+    const onReactionUpdated = ({
+      messageId,
+      reactions,
+    }: {
+      messageId: number;
+      reactions: Array<{ user_id: number; emoji: string }>;
+    }) => {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === messageId ? { ...m, reactions } : m))
+      );
+    };
     socket.on('new_dm', onNewDM);
     socket.on('dm_typing', onTyping);
+    socket.on('dm_reaction_updated', onReactionUpdated);
     return () => {
       socket.off('new_dm', onNewDM);
       socket.off('dm_typing', onTyping);
+      socket.off('dm_reaction_updated', onReactionUpdated);
     };
   }, [socket, selectedFriendId, currentUser.id, open, tab]);
 
@@ -208,6 +229,17 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
       });
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Failed to send message', 'error');
+    }
+  };
+
+  const reactToDM = async (messageId: number, emoji: string) => {
+    try {
+      await apiFetch(`/api/dms/${messageId}/react`, {
+        method: 'POST',
+        body: JSON.stringify({ emoji }),
+      });
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to react', 'error');
     }
   };
 
@@ -564,19 +596,42 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
                       </div>
                     </div>
                   </div>
-                  {activeRoomCode && activeDMFriend.online && (
+                  <div className="flex items-center gap-1.5">
                     <button
-                      onClick={() =>
-                        inviteFriendToRoom(activeDMFriend.user.id, activeDMFriend.user.displayName)
+                      type="button"
+                      onClick={() => onToggleMuteFriend(activeDMFriend.user.id)}
+                      className={`p-2 rounded-xl border transition cursor-pointer ${
+                        mutedFriendIds.includes(activeDMFriend.user.id)
+                          ? 'bg-rose-500/20 border-rose-500/40 text-rose-300'
+                          : 'bg-slate-800/80 border-white/10 text-slate-300 hover:text-white'
+                      }`}
+                      title={
+                        mutedFriendIds.includes(activeDMFriend.user.id)
+                          ? 'Unmute notifications from this friend'
+                          : 'Mute notifications from this friend'
                       }
-                      className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-300 text-xs font-semibold cursor-pointer"
+                      aria-label="Toggle friend notification mute"
                     >
-                      Invite to Room
+                      {mutedFriendIds.includes(activeDMFriend.user.id) ? (
+                        <BellOff className="w-4 h-4" />
+                      ) : (
+                        <Bell className="w-4 h-4" />
+                      )}
                     </button>
-                  )}
+                    {activeRoomCode && activeDMFriend.online && (
+                      <button
+                        onClick={() =>
+                          inviteFriendToRoom(activeDMFriend.user.id, activeDMFriend.user.displayName)
+                        }
+                        className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-300 text-xs font-semibold cursor-pointer"
+                      >
+                        Invite to Room
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+                <div className="flex-1 overflow-y-auto p-4 space-y-3">
                   {loadingDMs ? (
                     <div className="text-center text-xs text-slate-400 py-6">Loading messages...</div>
                   ) : messages.length === 0 ? (
@@ -586,8 +641,9 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
                   ) : (
                     messages.map((m) => {
                       const mine = m.sender_id === currentUser.id;
+                      const reactions = m.reactions || [];
                       return (
-                        <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                        <div key={m.id} className={`group flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
                           <div
                             className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-sm ${
                               mine
@@ -601,6 +657,37 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
                                 hour: '2-digit',
                                 minute: '2-digit',
                               })}
+                            </div>
+                          </div>
+
+                          {/* Existing reaction pills + hover/tap quick reactions */}
+                          <div className="flex items-center gap-1 mt-1 flex-wrap">
+                            {reactions.map((r) => (
+                              <button
+                                key={`${r.user_id}-${r.emoji}`}
+                                type="button"
+                                onClick={() => reactToDM(m.id, r.emoji)}
+                                className={`px-1.5 py-0.5 rounded-full text-xs border cursor-pointer ${
+                                  r.user_id === currentUser.id
+                                    ? 'bg-indigo-500/30 border-indigo-400/60'
+                                    : 'bg-slate-900 border-white/15'
+                                }`}
+                              >
+                                {r.emoji}
+                              </button>
+                            ))}
+                            <div className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center gap-0.5 bg-slate-900/90 border border-white/10 rounded-full px-1.5 py-0.5">
+                              {DM_QUICK_REACTIONS.map((em) => (
+                                <button
+                                  key={em}
+                                  type="button"
+                                  onClick={() => reactToDM(m.id, em)}
+                                  className="text-xs hover:scale-125 transition px-0.5 cursor-pointer"
+                                  title={`React ${em}`}
+                                >
+                                  {em}
+                                </button>
+                              ))}
                             </div>
                           </div>
                         </div>

@@ -238,6 +238,19 @@ async function testIntegrationServer() {
     const dmEvent = await dmPromise;
     assert.equal(dmEvent.message.content, 'Hey Nova! Ready to play? 🎮');
 
+    // DM Message Reaction + real-time dm_reaction_updated check
+    const dmReactPromise = new Promise((res) => s1.once('dm_reaction_updated', res));
+    const dmReactRes = await post(
+      `/api/dms/${dmSend.data.message.id}/react`,
+      { emoji: '🔥' },
+      r2.data.token
+    );
+    assert.equal(dmReactRes.status, 200);
+    assert.equal(dmReactRes.data.reactions.length, 1);
+    assert.equal(dmReactRes.data.reactions[0].emoji, '🔥');
+    const dmReactEv = await dmReactPromise;
+    assert.equal(dmReactEv.messageId, dmSend.data.message.id);
+
     // Create Room & Invite Friend
     const createRes = await new Promise((res) =>
       s1.emit('create_room', { gameType: 'uno', isPublic: true, name: 'Test Squad' }, res)
@@ -325,6 +338,11 @@ async function testIntegrationServer() {
     const spaResp = await fetch(`${base}/`);
     assert.equal(spaResp.status, 200);
     assert.ok((await spaResp.text()).includes('SquadPlay'));
+
+    const manifestResp = await fetch(`${base}/manifest.webmanifest`);
+    assert.equal(manifestResp.status, 200);
+    const manifestJson = await manifestResp.json();
+    assert.equal(manifestJson.short_name, 'SquadPlay');
 
     // Check Stats & Leaderboard endpoints
     const statsRes = await get('/api/stats/me', r1.data.token);

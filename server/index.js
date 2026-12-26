@@ -363,8 +363,55 @@ app.get('/api/dms/:friendId', authMiddleware, (req, res) => {
   const now = Date.now();
   stmts.markDMsRead.run(now, friendId, req.user.id);
   const messages = stmts.getDMThread.all(req.user.id, friendId, friendId, req.user.id);
+  const reactionRows = stmts.getDMReactionsForPair.all(
+    req.user.id,
+    friendId,
+    friendId,
+    req.user.id
+  );
+  const reactionMap = new Map();
+  for (const r of reactionRows) {
+    if (!reactionMap.has(r.message_id)) reactionMap.set(r.message_id, []);
+    reactionMap.get(r.message_id).push({ user_id: r.user_id, emoji: r.emoji });
+  }
+  const enriched = messages.map((m) => ({
+    ...m,
+    reactions: reactionMap.get(m.id) || [],
+  }));
   emitFriendsUpdate(req.user.id);
-  return res.json({ messages });
+  return res.json({ messages: enriched });
+});
+
+app.post('/api/dms/:messageId/react', authMiddleware, dmLimiter, (req, res) => {
+  const messageId = Number(req.params.messageId);
+  const emoji = String(req.body.emoji || '').trim();
+  const allowed = ['❤️', '😂', '🔥', '👍', '😮', '🎉'];
+  if (!allowed.includes(emoji)) {
+    return res.status(400).json({ error: 'Invalid reaction emoji' });
+  }
+
+  const dm = stmts.getDMById.get(messageId);
+  if (!dm || (dm.sender_id !== req.user.id && dm.receiver_id !== req.user.id)) {
+    return res.status(404).json({ error: 'Message not found' });
+  }
+
+  const existing = stmts.getUserDMReaction.get(messageId, req.user.id);
+  if (existing && existing.emoji === emoji) {
+    stmts.deleteDMReaction.run(messageId, req.user.id);
+  } else {
+    stmts.upsertDMReaction.run(messageId, req.user.id, emoji, Date.now());
+  }
+
+  const reactions = stmts.getDMReactionsByMsg.all(messageId);
+  for (const uid of [dm.sender_id, dm.receiver_id]) {
+    const sockets = userSockets.get(uid);
+    if (sockets) {
+      for (const sid of sockets) {
+        io.to(sid).emit('dm_reaction_updated', { messageId, reactions });
+      }
+    }
+  }
+  return res.json({ messageId, reactions });
 });
 
 app.post('/api/dms/:friendId', authMiddleware, dmLimiter, (req, res) => {

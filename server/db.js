@@ -75,6 +75,17 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_friend_req ON friendships(requester_id, status);
   CREATE INDEX IF NOT EXISTS idx_friend_addr ON friendships(addressee_id, status);
   CREATE INDEX IF NOT EXISTS idx_stats_lb ON player_stats(game_type, elo DESC, wins DESC);
+
+  CREATE TABLE IF NOT EXISTS dm_reactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    emoji TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    UNIQUE(message_id, user_id),
+    FOREIGN KEY(message_id) REFERENCES direct_messages(id) ON DELETE CASCADE,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
 `);
 
 function sanitizeUser(row) {
@@ -153,6 +164,27 @@ const stmts = {
     WHERE receiver_id = ? AND read_at IS NULL
     GROUP BY sender_id
   `),
+  getDMById: db.prepare('SELECT * FROM direct_messages WHERE id = ?'),
+  getDMReactionsByMsg: db.prepare(
+    'SELECT user_id, emoji FROM dm_reactions WHERE message_id = ?'
+  ),
+  getDMReactionsForPair: db.prepare(`
+    SELECT r.message_id, r.user_id, r.emoji
+    FROM dm_reactions r
+    JOIN direct_messages m ON m.id = r.message_id
+    WHERE (m.sender_id = ? AND m.receiver_id = ?) OR (m.sender_id = ? AND m.receiver_id = ?)
+  `),
+  getUserDMReaction: db.prepare(
+    'SELECT id, emoji FROM dm_reactions WHERE message_id = ? AND user_id = ?'
+  ),
+  upsertDMReaction: db.prepare(`
+    INSERT INTO dm_reactions (message_id, user_id, emoji, created_at)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(message_id, user_id) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at
+  `),
+  deleteDMReaction: db.prepare(
+    'DELETE FROM dm_reactions WHERE message_id = ? AND user_id = ?'
+  ),
 
   insertMatch: db.prepare(
     'INSERT INTO match_history (room_code, game_type, winner_id, winner_name, players_json, seed_hash, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
