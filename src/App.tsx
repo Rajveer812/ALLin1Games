@@ -91,6 +91,21 @@ export function App() {
     []
   );
 
+  const notifyBackgroundTab = useCallback((title: string, body: string) => {
+    if (
+      typeof document !== 'undefined' &&
+      document.hidden &&
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'granted'
+    ) {
+      try {
+        new Notification(title, { body });
+      } catch {
+        // Ignore browser notification restrictions
+      }
+    }
+  }, []);
+
   // Load game catalog
   useEffect(() => {
     apiFetch<{ games: GameMeta[] }>('/api/games')
@@ -173,6 +188,10 @@ export function App() {
     s.on('room_invite', (inv: RoomInvite) => {
       sound.playPing();
       setInvites((prev) => [...prev.filter((i) => i.roomCode !== inv.roomCode), inv]);
+      notifyBackgroundTab(
+        `SquadPlay Invite from ${inv.fromUser.displayName}`,
+        `Join ${inv.gameName} (Code: ${inv.roomCode})`
+      );
     });
 
     s.on('friend_request_received', ({ from }: { from: User }) => {
@@ -181,11 +200,13 @@ export function App() {
         setSocialTab('friends');
         setSocialOpen(true);
       });
+      notifyBackgroundTab('New Friend Request', `${from.displayName} (@${from.username}) added you`);
     });
 
     s.on('new_dm', ({ message, fromUser }: { message: DirectMessage; fromUser: User }) => {
       if (message.sender_id !== user.id) {
         sound.playPing();
+        notifyBackgroundTab(`Message from ${fromUser.displayName}`, message.content);
         pushToast(
           `💬 ${fromUser.displayName}: ${message.content.slice(0, 45)}`,
           'info',
@@ -368,6 +389,20 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
+            {typeof Notification !== 'undefined' && Notification.permission === 'default' && (
+              <button
+                type="button"
+                onClick={() => {
+                  Notification.requestPermission().then((perm) => {
+                    if (perm === 'granted') pushToast('Desktop notifications enabled!', 'success');
+                  });
+                }}
+                className="hidden sm:flex p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-amber-300 cursor-pointer"
+                title="Enable background tab notifications"
+              >
+                <Bell className="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={toggleMute}

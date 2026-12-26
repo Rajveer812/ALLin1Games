@@ -10,7 +10,9 @@
     "server": "node server/index.js",
     "dev:client": "vite",
     "build": "vite build",
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "test": "node tests/verify.js",
+    "test:e2e": "node tests/e2e.js"
   },
   "keywords": [],
   "author": "",
@@ -30,6 +32,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "playwright": "^1.66.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"

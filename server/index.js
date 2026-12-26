@@ -20,7 +20,49 @@ const { GAME_REGISTRY } = require('./games');
 const { RoomManager } = require('./rooms');
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '256kb' }));
+
+// Sliding-window in-memory rate limiter (zero external dependencies)
+function createRateLimiter({ windowMs, max, keyFn, message }) {
+  const hits = new Map();
+  setInterval(() => {
+    const cutoff = Date.now() - windowMs;
+    for (const [k, timestamps] of hits.entries()) {
+      const fresh = timestamps.filter((t) => t > cutoff);
+      if (fresh.length === 0) hits.delete(k);
+      else hits.set(k, fresh);
+    }
+  }, Math.min(windowMs, 60_000)).unref();
+
+  return (req, res, next) => {
+    const key = keyFn ? keyFn(req) : req.ip || 'unknown';
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    const list = (hits.get(key) || []).filter((t) => t > cutoff);
+    if (list.length >= max) {
+      const retryAfterSec = Math.max(1, Math.ceil((list[0] + windowMs - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      return res.status(429).json({ error: message || 'Too many requests. Please slow down.' });
+    }
+    list.push(now);
+    hits.set(key, list);
+    return next();
+  };
+}
+
+const authLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 25,
+  message: 'Too many authentication attempts. Please wait a few minutes.',
+});
+
+const dmLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 45,
+  keyFn: (req) => `dm:${req.user?.id || req.ip}`,
+  message: 'Sending messages too fast. Please wait a moment.',
+});
 
 // Lightweight gzip compression for JSON API responses
 app.use((req, res, next) => {
@@ -122,6 +164,17 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, games: Object.keys(GAME_REGISTRY) });
 });
 
+app.get('/api/ice-servers', authMiddleware, (_req, res) => {
+  const iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
+  if (process.env.TURN_URL) {
+    const turnEntry = { urls: process.env.TURN_URL };
+    if (process.env.TURN_USERNAME) turnEntry.username = process.env.TURN_USERNAME;
+    if (process.env.TURN_CREDENTIAL) turnEntry.credential = process.env.TURN_CREDENTIAL;
+    iceServers.push(turnEntry);
+  }
+  res.json({ iceServers });
+});
+
 app.get('/api/games', (_req, res) => {
   const games = Object.values(GAME_REGISTRY).map((g) => ({
     id: g.id,
@@ -134,7 +187,7 @@ app.get('/api/games', (_req, res) => {
   res.json({ games });
 });
 
-app.post('/api/auth/register', (req, res) => {
+app.post('/api/auth/register', authLimiter, (req, res) => {
   const username = String(req.body.username || '').trim();
   const displayName = String(req.body.displayName || username).trim();
   const password = String(req.body.password || '');
@@ -170,7 +223,7 @@ app.post('/api/auth/register', (req, res) => {
   return res.json({ token, user });
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', authLimiter, (req, res) => {
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
   const row = stmts.findUserByUsername.get(username);
@@ -314,7 +367,7 @@ app.get('/api/dms/:friendId', authMiddleware, (req, res) => {
   return res.json({ messages });
 });
 
-app.post('/api/dms/:friendId', authMiddleware, (req, res) => {
+app.post('/api/dms/:friendId', authMiddleware, dmLimiter, (req, res) => {
   const friendId = Number(req.params.friendId);
   const content = String(req.body.content || '').trim().slice(0, 1000);
   if (!content) return res.status(400).json({ error: 'Message cannot be empty' });
@@ -561,17 +614,54 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Per-socket sliding-window rate limiter
+  const socketHits = new Map();
+  const allowSocketEvent = (bucket, windowMs, max) => {
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    const list = (socketHits.get(bucket) || []).filter((t) => t > cutoff);
+    if (list.length >= max) return false;
+    list.push(now);
+    socketHits.set(bucket, list);
+    return true;
+  };
+
   socket.on('game_action', ({ action, payload }, cb) => {
+    if (action === 'draw_event') {
+      if (!allowSocketEvent('draw', 1000, 120)) return cb?.({ ok: false, error: 'Drawing too fast' });
+    } else if (!allowSocketEvent('action', 3000, 20)) {
+      return cb?.({ ok: false, error: 'Too many actions, slow down!' });
+    }
     const res = roomManager.handleGameAction(user.id, action, payload);
     cb?.(res);
   });
 
   socket.on('room_chat', ({ text }) => {
+    if (!allowSocketEvent('chat', 5000, 8)) {
+      socket.emit('room_toast', { type: 'info', message: 'Slow down! Chat rate limit reached.' });
+      return;
+    }
     roomManager.handleRoomChat(user, text);
   });
 
   socket.on('room_reaction', ({ emoji }) => {
+    if (!allowSocketEvent('react', 4000, 8)) return;
     roomManager.sendEmojiReaction(user, emoji);
+  });
+
+  socket.on('dm_typing', ({ toUserId, typing }) => {
+    if (!allowSocketEvent('typing', 1000, 10)) return;
+    const targetId = Number(toUserId);
+    const pair = stmts.getFriendshipPair.get(user.id, targetId, targetId, user.id);
+    if (!pair || pair.status !== 'accepted') return;
+    const targetSockets = userSockets.get(targetId);
+    if (!targetSockets) return;
+    for (const sid of targetSockets) {
+      io.to(sid).emit('dm_typing', {
+        fromUserId: user.id,
+        typing: Boolean(typing),
+      });
+    }
   });
 
   socket.on('invite_friend', ({ friendId }, cb) => {

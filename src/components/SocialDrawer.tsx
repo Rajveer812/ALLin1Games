@@ -48,7 +48,9 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
   const [messages, setMessages] = useState<DirectMessage[]>([]);
   const [dmText, setDmText] = useState('');
   const [loadingDMs, setLoadingDMs] = useState(false);
+  const [friendTyping, setFriendTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setTab(initialTab);
@@ -108,7 +110,7 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
     };
   }, [open, tab, selectedFriendId, socket, onToast]);
 
-  // Listen for live DMs
+  // Listen for live DMs & typing indicators
   useEffect(() => {
     if (!socket) return;
     const onNewDM = ({ message }: { message: DirectMessage }) => {
@@ -117,17 +119,29 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
         ((message.sender_id === selectedFriendId && message.receiver_id === currentUser.id) ||
           (message.sender_id === currentUser.id && message.receiver_id === selectedFriendId));
       if (involvesActive) {
+        if (message.sender_id === selectedFriendId) setFriendTyping(false);
         setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
         if (open && tab === 'messages' && message.sender_id === selectedFriendId) {
           socket.emit('mark_dm_read', { friendId: selectedFriendId });
         }
       }
     };
+    const onTyping = ({ fromUserId, typing }: { fromUserId: number; typing: boolean }) => {
+      if (fromUserId === selectedFriendId) {
+        setFriendTyping(typing);
+      }
+    };
     socket.on('new_dm', onNewDM);
+    socket.on('dm_typing', onTyping);
     return () => {
       socket.off('new_dm', onNewDM);
+      socket.off('dm_typing', onTyping);
     };
   }, [socket, selectedFriendId, currentUser.id, open, tab]);
+
+  useEffect(() => {
+    setFriendTyping(false);
+  }, [selectedFriendId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -185,6 +199,8 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
     if (!selectedFriendId || !dmText.trim()) return;
     const text = dmText.trim();
     setDmText('');
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    socket?.emit('dm_typing', { toUserId: selectedFriendId, typing: false });
     try {
       await apiFetch(`/api/dms/${selectedFriendId}`, {
         method: 'POST',
@@ -192,6 +208,18 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
       });
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Failed to send message', 'error');
+    }
+  };
+
+  const handleDmInputChange = (val: string) => {
+    setDmText(val);
+    if (!socket || !selectedFriendId) return;
+    socket.emit('dm_typing', { toUserId: selectedFriendId, typing: val.trim().length > 0 });
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    if (val.trim().length > 0) {
+      typingTimeoutRef.current = setTimeout(() => {
+        socket.emit('dm_typing', { toUserId: selectedFriendId, typing: false });
+      }, 1800);
     }
   };
 
@@ -526,7 +554,13 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
                         {activeDMFriend.user.displayName}
                       </div>
                       <div className="text-[11px] text-slate-400">
-                        {renderPresenceLabel(activeDMFriend.presence)}
+                        {friendTyping ? (
+                          <span className="text-emerald-300 font-semibold animate-pulse">
+                            typing...
+                          </span>
+                        ) : (
+                          renderPresenceLabel(activeDMFriend.presence)
+                        )}
                       </div>
                     </div>
                   </div>
@@ -584,7 +618,7 @@ export const SocialDrawer: React.FC<SocialDrawerProps> = ({
                   <input
                     type="text"
                     value={dmText}
-                    onChange={(e) => setDmText(e.target.value)}
+                    onChange={(e) => handleDmInputChange(e.target.value)}
                     placeholder={`Message ${activeDMFriend.user.displayName}...`}
                     className="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 border border-white/10 text-sm text-white focus:border-indigo-400 outline-none"
                   />

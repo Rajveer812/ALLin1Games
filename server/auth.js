@@ -5,6 +5,12 @@ const TOKEN_SECRET =
   process.env.SQUADPLAY_SECRET ||
   crypto.createHash('sha256').update(__dirname + '|squadplay-dev-secret-2026').digest('hex');
 
+if (!process.env.SQUADPLAY_SECRET && process.env.NODE_ENV === 'production') {
+  console.warn(
+    '[SquadPlay] Warning: SQUADPLAY_SECRET env var is not set in production. Set a strong secret for persistent session signing.'
+  );
+}
+
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 const COOKIE_NAME = 'squadplay_session';
 

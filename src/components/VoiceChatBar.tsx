@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Mic, MicOff, PhoneCall, PhoneOff, Radio } from 'lucide-react';
 import { Socket } from 'socket.io-client';
 import { RoomMember, VoicePeer } from '../types';
+import { apiFetch } from '../lib/api';
 
-const RTC_CONFIG: RTCConfiguration = {
+const FALLBACK_RTC_CONFIG: RTCConfiguration = {
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
 };
 
@@ -30,6 +31,7 @@ export const VoiceChatBar: React.FC<VoiceChatBarProps> = ({
   const localStreamRef = useRef<MediaStream | null>(null);
   const peersRef = useRef<Map<number, RTCPeerConnection>>(new Map());
   const audioElsRef = useRef<Map<number, HTMLAudioElement>>(new Map());
+  const rtcConfigRef = useRef<RTCConfiguration>(FALLBACK_RTC_CONFIG);
 
   const applyMicEnabled = useCallback(
     (enabled: boolean) => {
@@ -79,7 +81,7 @@ export const VoiceChatBar: React.FC<VoiceChatBarProps> = ({
         return peersRef.current.get(remoteUserId)!;
       }
 
-      const pc = new RTCPeerConnection(RTC_CONFIG);
+      const pc = new RTCPeerConnection(rtcConfigRef.current);
       peersRef.current.set(remoteUserId, pc);
 
       localStreamRef.current.getTracks().forEach((track) => {
@@ -130,6 +132,14 @@ export const VoiceChatBar: React.FC<VoiceChatBarProps> = ({
       return;
     }
     try {
+      try {
+        const iceRes = await apiFetch<{ iceServers: RTCIceServer[] }>('/api/ice-servers');
+        if (iceRes.iceServers?.length) {
+          rtcConfigRef.current = { iceServers: iceRes.iceServers };
+        }
+      } catch {
+        rtcConfigRef.current = FALLBACK_RTC_CONFIG;
+      }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
       localStreamRef.current = stream;
       const startMuted = pttMode;

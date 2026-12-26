@@ -300,6 +300,17 @@ async function testIntegrationServer() {
     assert.equal(healthRes.status, 200);
     assert.equal(healthRes.data.games.length, 6);
 
+    const iceRes = await get('/api/ice-servers', r1.data.token);
+    assert.equal(iceRes.status, 200);
+    assert.ok(Array.isArray(iceRes.data.iceServers) && iceRes.data.iceServers.length >= 1);
+
+    // Verify DM typing indicator relay
+    const typingPromise = new Promise((res) => s2.once('dm_typing', res));
+    s1.emit('dm_typing', { toUserId: r2.data.user.id, typing: true });
+    const typingEv = await typingPromise;
+    assert.equal(typingEv.fromUserId, r1.data.user.id);
+    assert.equal(typingEv.typing, true);
+
     const gamesRes = await get('/api/games');
     assert.equal(gamesRes.status, 200);
     assert.equal(gamesRes.data.games.length, 6);
