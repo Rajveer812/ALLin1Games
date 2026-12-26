@@ -85,10 +85,10 @@ export const LobbyHub: React.FC<LobbyHubProps> = ({
   const livePlayerTotal = publicRooms.reduce((sum, r) => sum + r.playerCount, 0);
 
   return (
-    <div className="max-w-6xl mx-auto p-3 sm:p-6 space-y-7 animate-fade-up">
+    <div className="max-w-6xl mx-auto px-3.5 py-4 sm:p-6 space-y-5 sm:space-y-6 animate-fade-up">
       {/* Clean Hero: Join Team Code + Quick Actions + Create Room */}
-      <div className="grid lg:grid-cols-[1.15fr_1fr] gap-5 items-stretch">
-        <div className="glass-panel rounded-3xl p-5 sm:p-7 flex flex-col justify-between gap-5">
+      <div className="grid lg:grid-cols-[1.15fr_1fr] gap-4 sm:gap-5 items-stretch">
+        <div className="glass-panel rounded-3xl p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
@@ -158,7 +158,7 @@ export const LobbyHub: React.FC<LobbyHubProps> = ({
         {/* Streamlined Create Squad Room */}
         <form
           onSubmit={handleCreateSubmit}
-          className="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-4"
+          className="glass-panel rounded-3xl p-4 sm:p-6 flex flex-col justify-between gap-4"
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -276,7 +276,7 @@ export const LobbyHub: React.FC<LobbyHubProps> = ({
                 </span>
               </div>
 
-              <div className="p-4 flex items-center justify-between gap-3">
+              <div className="p-3.5 sm:p-4 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="text-lg font-bold text-white">{g.name}</h3>
                   <p className="text-xs text-slate-300 mt-0.5 line-clamp-2 leading-relaxed">
@@ -305,7 +305,7 @@ export const LobbyHub: React.FC<LobbyHubProps> = ({
       </section>
 
       {/* Live Public Rooms */}
-      <section aria-labelledby="public-rooms-heading" className="glass-panel rounded-3xl p-5">
+      <section aria-labelledby="public-rooms-heading" className="glass-panel rounded-3xl p-4 sm:p-5">
         <div className="flex items-center justify-between mb-3">
           <h2 id="public-rooms-heading" className="text-base font-bold text-white flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />

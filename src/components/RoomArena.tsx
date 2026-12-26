@@ -595,9 +595,9 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
   const disconnectedPlayers = room.members.filter((m) => !m.online && m.reconnectDeadline);
 
   return (
-    <div className="max-w-[1400px] mx-auto p-2 sm:p-3 lg:px-4 lg:py-2.5 space-y-2.5 animate-fade-up">
+    <div className="max-w-[1400px] mx-auto px-3.5 py-3 sm:p-4 lg:px-5 lg:py-3 space-y-3 animate-fade-up">
       {/* Room Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-white/10 rounded-2xl px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-white/10 rounded-2xl p-2.5 sm:px-4 sm:py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center gap-1.5">
             <span className="text-[10px] uppercase text-indigo-300 font-semibold hidden sm:inline">
@@ -764,7 +764,7 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
         </div>
 
         <div
-          className={`lg:h-[calc(100vh-132px)] lg:max-h-[680px] h-[68vh] min-h-[360px] ${
+          className={`lg:h-[calc(100dvh-132px)] lg:max-h-[680px] h-[calc(100dvh-235px)] min-h-[340px] ${
             mobileTab === 'game' ? 'hidden lg:block' : 'block'
           }`}
         >

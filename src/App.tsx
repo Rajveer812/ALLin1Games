@@ -354,10 +354,10 @@ export function App() {
     .reduce((sum, f) => sum + f.unreadDMs, 0);
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-dvh flex flex-col overflow-x-hidden">
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 bg-slate-950/80 backdrop-blur-xl border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/25">
               <Gamepad2 className="w-5 h-5 text-white" />
@@ -573,7 +573,7 @@ export function App() {
 
       {/* Live Room Invite Cards */}
       {invites.length > 0 && (
-        <div className="fixed bottom-4 left-4 z-50 space-y-2 max-w-sm w-full pr-8">
+        <div className="fixed bottom-3.5 left-3.5 right-3.5 sm:right-auto sm:max-w-sm z-50 space-y-2">
           {invites.map((inv) => (
             <div
               key={inv.id}
@@ -619,7 +619,7 @@ export function App() {
       )}
 
       {/* Toasts */}
-      <div className="fixed bottom-4 right-4 z-50 space-y-2 max-w-xs w-full pointer-events-none">
+      <div className="fixed bottom-3.5 left-3.5 right-3.5 sm:left-auto sm:right-4 sm:max-w-xs z-50 space-y-2 pointer-events-none">
         {toasts.map((t) => (
           <div
             key={t.id}

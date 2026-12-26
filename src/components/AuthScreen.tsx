@@ -57,9 +57,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 animate-fade-up">
-      <div className="w-full max-w-4xl grid md:grid-cols-2 gap-6 items-center">
-        <div className="space-y-5 p-2 sm:p-4">
+    <div className="min-h-dvh flex items-center justify-center px-3.5 py-5 sm:p-6 animate-fade-up">
+      <div className="w-full max-w-4xl grid md:grid-cols-2 gap-5 sm:gap-6 items-center">
+        <div className="space-y-4 p-1 sm:p-3">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs font-semibold">
             <Sparkles className="w-3.5 h-3.5" />
             6 Fair Multiplayer Games in One Hub
@@ -116,7 +116,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
 
         <form
           onSubmit={handleSubmit}
-          className="glass-panel rounded-3xl p-6 md:p-8 shadow-2xl space-y-4"
+          className="glass-panel rounded-3xl p-4 sm:p-6 md:p-8 shadow-2xl space-y-4"
         >
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
