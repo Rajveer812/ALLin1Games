@@ -47,19 +47,19 @@ async function runE2E() {
     await p1.fill('input[placeholder="e.g. alex_99"]', 'e2e_alice');
     await p1.fill('input[placeholder="Min 4 characters"]', 'secret123');
     await p1.click('button:has-text("Enter SquadPlay")');
-    await p1.waitForSelector('text=Ready to play, e2e_alice');
+    await p1.waitForSelector('text=Welcome back, e2e_alice');
 
     // 2. Clear localStorage and reload to verify 30-day HttpOnly cookie auto-login!
     await p1.evaluate(() => localStorage.clear());
     await p1.reload();
-    await p1.waitForSelector('text=Ready to play, e2e_alice');
+    await p1.waitForSelector('text=Welcome back, e2e_alice');
 
     // 3. Sign up Bob on mobile
     await p2.goto(base);
     await p2.fill('input[placeholder="e.g. alex_99"]', 'e2e_bob');
     await p2.fill('input[placeholder="Min 4 characters"]', 'secret123');
     await p2.click('button:has-text("Enter SquadPlay")');
-    await p2.waitForSelector('text=Ready to play, e2e_bob');
+    await p2.waitForSelector('text=Welcome back, e2e_bob');
 
     // 4. Alice creates a Ludo room & reads Team Code
     await p1.click('button:has-text("Host Ludo")');

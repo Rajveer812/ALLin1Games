@@ -399,8 +399,9 @@ export function App() {
                 }}
                 className="hidden sm:flex p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-amber-300 cursor-pointer"
                 title="Enable background tab notifications"
+                aria-label="Enable background tab notifications"
               >
-                <Bell className="w-4 h-4" />
+                <Bell className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
             <button
@@ -408,6 +409,7 @@ export function App() {
               onClick={toggleMute}
               className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-300 cursor-pointer"
               title={sfxMuted ? 'Unmute Sound Effects' : 'Mute Sound Effects'}
+              aria-label={sfxMuted ? 'Unmute Sound Effects' : 'Mute Sound Effects'}
             >
               {sfxMuted ? <VolumeX className="w-4 h-4 text-rose-300" /> : <Volume2 className="w-4 h-4 text-emerald-300" />}
             </button>

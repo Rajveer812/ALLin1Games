@@ -52,6 +52,15 @@ const DeskSlideBoard = lazy(() =>
   import('../games/DeskSlideBoard').then((m) => ({ default: m.DeskSlideBoard }))
 );
 
+const GAME_IMAGES: Record<GameType, string> = {
+  ludo: '/games/ludo.jpg',
+  scribbl: '/games/scribbl.jpg',
+  uno: '/games/uno.jpg',
+  bingo: '/games/bingo.jpg',
+  penfight: '/games/penfight.jpg',
+  deskslide: '/games/deskslide.jpg',
+};
+
 const CUSTOM_PACK_PRESETS = [
   { label: 'Tech & Coding', words: 'algorithm, firewall, database, typescript, docker, kubernetes, neural network, keyboard, cloud, debugging' },
   { label: 'Movies & Pop', words: 'inception, spiderman, lightsaber, hogwarts, popcorn, director, oscar, soundtrack, superhero, dinosaur' },
@@ -173,11 +182,18 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
       return (
         <div className="rounded-3xl bg-slate-900/75 border border-white/10 p-4 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
-                Waiting in Squad Lobby
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src={GAME_IMAGES[room.gameType]}
+                alt={`${activeMeta?.name || room.gameType} cover`}
+                className="w-16 h-11 sm:w-20 sm:h-12 rounded-xl object-cover border border-white/15 shrink-0 shadow"
+              />
+              <div className="min-w-0">
+                <div className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
+                  Waiting in Squad Lobby
+                </div>
+                <h2 className="text-xl sm:text-2xl font-bold text-white truncate">{room.name}</h2>
               </div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white">{room.name}</h2>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -213,7 +229,7 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               {isHost ? 'Select Game for This Squad' : 'Selected Game'}
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {games.map((g) => {
                 const selected = g.id === room.gameType;
                 return (
@@ -222,15 +238,22 @@ export const RoomArena: React.FC<RoomArenaProps> = ({
                     type="button"
                     disabled={!isHost}
                     onClick={() => onChangeGame(g.id)}
-                    className={`p-3 rounded-2xl border text-left transition ${
+                    className={`p-2 rounded-2xl border text-left transition flex items-center gap-2.5 ${
                       selected
                         ? 'bg-indigo-600/25 border-indigo-400 text-white shadow'
                         : 'bg-slate-950/60 border-white/10 text-slate-300'
                     } ${isHost ? 'hover:bg-slate-800 cursor-pointer' : 'cursor-default'}`}
                   >
-                    <div className="text-sm font-bold">{g.name}</div>
-                    <div className="text-[11px] text-slate-400">
-                      {g.minPlayers}–{g.maxPlayers} players
+                    <img
+                      src={GAME_IMAGES[g.id]}
+                      alt=""
+                      className="w-10 h-10 rounded-xl object-cover shrink-0 border border-white/10"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-bold truncate">{g.name}</div>
+                      <div className="text-[11px] text-slate-400">
+                        {g.minPlayers}–{g.maxPlayers} players
+                      </div>
                     </div>
                   </button>
                 );
