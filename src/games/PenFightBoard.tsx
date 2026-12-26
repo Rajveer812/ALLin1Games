@@ -44,10 +44,15 @@ export const PenFightBoard: React.FC<PenFightBoardProps> = ({
   const prevShotSeqRef = useRef<number>(state.lastShot?.seq || 0);
   const prevPhaseRef = useRef<string>(state.phase);
 
-  // Sync resting positions when no new shot replay is running
+  // Sync resting positions when no new shot replay is running (including Play Again resets)
   useEffect(() => {
     const seq = state.lastShot?.seq || 0;
-    if (seq === prevShotSeqRef.current) {
+    const frames = state.lastShot?.frames;
+
+    if (seq === 0 || seq <= prevShotSeqRef.current || !frames || frames.length === 0) {
+      prevShotSeqRef.current = seq;
+      setIsAnimating(false);
+      if (seq === 0) setDragAim(null);
       setVisualPens(
         state.players.map((p) => ({
           userId: p.userId,
@@ -61,8 +66,6 @@ export const PenFightBoard: React.FC<PenFightBoardProps> = ({
     }
 
     prevShotSeqRef.current = seq;
-    const frames = state.lastShot?.frames;
-    if (!frames || frames.length === 0) return;
 
     sound.playPenFlick();
     if (state.lastShot?.knockedOff && state.lastShot.knockedOff.length > 0) {
