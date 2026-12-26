@@ -344,6 +344,10 @@ async function testIntegrationServer() {
     const manifestJson = await manifestResp.json();
     assert.equal(manifestJson.short_name, 'SquadPlay');
 
+    const versionResp = await get('/api/version');
+    assert.equal(versionResp.status, 200);
+    assert.ok(versionResp.data.buildId);
+
     // Check Stats & Leaderboard endpoints
     const statsRes = await get('/api/stats/me', r1.data.token);
     assert.equal(statsRes.status, 200);

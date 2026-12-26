@@ -53,12 +53,12 @@ const DeskSlideBoard = lazy(() =>
 );
 
 const GAME_IMAGES: Record<GameType, string> = {
-  ludo: '/games/ludo.jpg',
-  scribbl: '/games/scribbl.jpg',
-  uno: '/games/uno.jpg',
-  bingo: '/games/bingo.jpg',
-  penfight: '/games/penfight.jpg',
-  deskslide: '/games/deskslide.jpg',
+  ludo: '/games/ludo.webp',
+  scribbl: '/games/scribbl.webp',
+  uno: '/games/uno.webp',
+  bingo: '/games/bingo.webp',
+  penfight: '/games/penfight.webp',
+  deskslide: '/games/deskslide.webp',
 };
 
 const CUSTOM_PACK_PRESETS = [

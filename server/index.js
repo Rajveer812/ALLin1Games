@@ -2,6 +2,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
 const zlib = require('node:zlib');
+const crypto = require('node:crypto');
 const express = require('express');
 const { Server } = require('socket.io');
 const { stmts, sanitizeUser, computeBadges } = require('./db');
@@ -160,8 +161,36 @@ function emitFriendsUpdate(userId) {
 
 // ---------------- REST API ----------------
 
+const distDir = path.join(__dirname, '..', 'dist');
+const APP_VERSION = (() => {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+    return pkg.version || '1.0.0';
+  } catch {
+    return '1.0.0';
+  }
+})();
+const BUILD_ID = (() => {
+  try {
+    const htmlPath = path.join(distDir, 'index.html');
+    if (fs.existsSync(htmlPath)) {
+      return crypto.createHash('sha1').update(fs.readFileSync(htmlPath)).digest('hex').slice(0, 10);
+    }
+  } catch {}
+  return String(Date.now());
+})();
+
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, games: Object.keys(GAME_REGISTRY) });
+});
+
+app.get('/api/version', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    version: APP_VERSION,
+    buildId: BUILD_ID,
+    notes: 'Fast WebP game covers, PWA installability, DM emoji reactions & live updates!',
+  });
 });
 
 app.get('/api/ice-servers', authMiddleware, (_req, res) => {
@@ -758,12 +787,19 @@ io.on('connection', (socket) => {
   });
 });
 
-// Serve built frontend in production with immutable caching on hashed assets
-const distDir = path.join(__dirname, '..', 'dist');
+// Serve built frontend in production with immutable caching on hashed assets & game images
 if (fs.existsSync(distDir)) {
   app.use(
     '/assets',
     express.static(path.join(distDir, 'assets'), {
+      maxAge: '30d',
+      immutable: true,
+      etag: true,
+    })
+  );
+  app.use(
+    '/games',
+    express.static(path.join(distDir, 'games'), {
       maxAge: '30d',
       immutable: true,
       etag: true,

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'squadplay-shell-v1';
+const CACHE_NAME = 'squadplay-shell-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -16,17 +16,21 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Never intercept API or Socket.IO real-time traffic
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io/')) {
     return;
   }
 
-  // Network-first for HTML & assets, falling back to cache when offline
   event.respondWith(
     fetch(request)
       .then((res) => {

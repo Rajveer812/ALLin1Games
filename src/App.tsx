@@ -82,6 +82,8 @@ export function App() {
   const [profileTab, setProfileTab] = useState<'profile' | 'leaderboard'>('profile');
   const [sfxMuted, setSfxMuted] = useState(() => sound.isMuted());
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [updateBanner, setUpdateBanner] = useState<{ version: string; notes: string } | null>(null);
+  const initialBuildIdRef = useRef<string | null>(null);
   const [mutedFriendIds, setMutedFriendIds] = useState<number[]>(() => {
     try {
       const raw = localStorage.getItem('squadplay_muted_friends');
@@ -110,6 +112,41 @@ export function App() {
     };
     window.addEventListener('beforeinstallprompt', onInstallPrompt);
     return () => window.removeEventListener('beforeinstallprompt', onInstallPrompt);
+  }, []);
+
+  // Detect new server deploys & Service Worker updates automatically
+  useEffect(() => {
+    const checkVersion = async () => {
+      try {
+        const res = await apiFetch<{ version: string; buildId: string; notes: string }>(
+          '/api/version'
+        );
+        if (!initialBuildIdRef.current) {
+          initialBuildIdRef.current = res.buildId;
+        } else if (res.buildId !== initialBuildIdRef.current) {
+          setUpdateBanner({ version: res.version, notes: res.notes });
+        }
+      } catch {
+        // Ignore offline/transient check errors
+      }
+    };
+
+    const onSwUpdate = () => {
+      setUpdateBanner((prev) => prev || { version: 'New', notes: 'A fresh version of SquadPlay is ready!' });
+    };
+    const onVisibility = () => {
+      if (!document.hidden) checkVersion();
+    };
+
+    checkVersion();
+    const timer = setInterval(checkVersion, 5 * 60 * 1000);
+    window.addEventListener('squadplay-update-available', onSwUpdate);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('squadplay-update-available', onSwUpdate);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   const pendingJoinRef = useRef<string | null>(
@@ -624,6 +661,41 @@ export function App() {
           onToast={pushToast}
         />
       </Suspense>
+
+      {/* App Update Available Banner */}
+      {updateBanner && (
+        <div className="fixed top-16 left-3.5 right-3.5 sm:left-auto sm:right-4 sm:max-w-sm z-50 rounded-2xl bg-indigo-950/95 backdrop-blur-xl border border-cyan-400/50 p-3.5 shadow-2xl flex items-center justify-between gap-3 animate-pop-in">
+          <div className="min-w-0">
+            <div className="text-xs font-bold text-white">
+              ✨ SquadPlay Update Available ({updateBanner.version})
+            </div>
+            <div className="text-[11px] text-cyan-200 truncate">{updateBanner.notes}</div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={async () => {
+                if ('serviceWorker' in navigator) {
+                  const reg = await navigator.serviceWorker.getRegistration();
+                  reg?.waiting?.postMessage({ type: 'SKIP_WAITING' });
+                }
+                window.location.reload();
+              }}
+              className="px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-extrabold cursor-pointer"
+            >
+              Update
+            </button>
+            <button
+              type="button"
+              onClick={() => setUpdateBanner(null)}
+              className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 cursor-pointer"
+              aria-label="Dismiss update banner"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Live Room Invite Cards */}
       {invites.length > 0 && (
